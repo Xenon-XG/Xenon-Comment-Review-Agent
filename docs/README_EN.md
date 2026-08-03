@@ -1,4 +1,4 @@
-# CommentGuard
+# Xenon Comment Review Agent
 
 [中文](../README.md)
 
@@ -41,7 +41,7 @@ AI analyzes: content + article context + author info
 
 1. Download or clone this repository
 2. Run `npm install && npm run build` to compile frontend assets
-3. Upload the `commentguard` folder to `/wp-content/plugins/`
+3. Upload the `xenon-comment-review-agent` folder to `/wp-content/plugins/`
 4. Activate the plugin in WordPress **Plugins** page
 5. Go to **Comments → AI Moderation** to configure
 
@@ -54,8 +54,8 @@ AI analyzes: content + article context + author info
 ## 🏗️ Architecture
 
 ```
-commentguard/
-├── commentguard.php                # Plugin entry point
+xenon-comment-review-agent/
+├── xenon-comment-review-agent.php  # Plugin entry point
 ├── uninstall.php                   # Clean removal (drops tables, options, cron)
 ├── includes/
 │   ├── class-admin.php                 # WP admin integration
@@ -93,7 +93,7 @@ Only **2 steps** required, no backend changes:
 
 ```javascript
 export default {
-    'app.title': 'CommentGuard',
+    'app.title': 'Xenon Comment Review Agent',
     'app.tabs.settings': '設定',
     // ... translate all keys
 };
@@ -118,14 +118,19 @@ The AI response language automatically follows the UI language selection.
 Implement the `AIProviderInterface`:
 
 ```php
-class MyProvider implements \flavor\flavor\AIProviderInterface {
+use Xenon\CommentReviewAgent\AIProviderInterface;
+
+class MyProvider implements AIProviderInterface {
     public function get_id(): string { return 'my-provider'; }
     public function get_name(): string { return 'My Provider'; }
-    public function chat(string $api_key, string $model, array $messages, array $tools, array $options = []): array {
+    public function get_models(): array {
+        // Return [['id' => ..., 'name' => ..., 'description' => ...], ...]
+    }
+    public function chat(string $api_key, string $model, array $messages, array $tools = [], array $options = []): array {
         // Call your AI API and return standardized response
     }
-    public function test_connection(string $api_key, array $options = []): array {
-        // Test API connectivity
+    public function validate_api_key(string $api_key, array $options = []): array {
+        // Validate the key, return ['valid' => bool, 'error' => string|null]
     }
 }
 ```
@@ -133,8 +138,8 @@ class MyProvider implements \flavor\flavor\AIProviderInterface {
 Register it via the hook:
 
 ```php
-add_action('commentguard_register_providers', function($manager) {
-    $manager->register(new MyProvider());
+add_action('xcra_register_providers', function($manager) {
+    $manager->register_provider(new MyProvider());
 });
 ```
 
@@ -144,16 +149,16 @@ All endpoints require `manage_options` capability.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/ai-moderator/v1/settings` | Get plugin settings |
-| `POST` | `/ai-moderator/v1/settings` | Save plugin settings |
-| `GET` | `/ai-moderator/v1/queue` | List queue items |
-| `POST` | `/ai-moderator/v1/queue/retry/{id}` | Retry a failed item |
-| `DELETE` | `/ai-moderator/v1/queue/delete/{id}` | Delete a queue item |
-| `POST` | `/ai-moderator/v1/process` | Manually trigger queue processing |
-| `GET` | `/ai-moderator/v1/logs` | List audit log entries |
-| `DELETE` | `/ai-moderator/v1/logs/clear` | Clear all audit logs |
-| `GET` | `/ai-moderator/v1/stats` | Get moderation statistics |
-| `POST` | `/ai-moderator/v1/test` | Test AI provider connection |
+| `GET` | `/xcra/v1/settings` | Get plugin settings |
+| `POST` | `/xcra/v1/settings` | Save plugin settings |
+| `GET` | `/xcra/v1/queue` | List queue items |
+| `POST` | `/xcra/v1/queue/retry/{id}` | Retry a failed item |
+| `DELETE` | `/xcra/v1/queue/delete/{id}` | Delete a queue item |
+| `POST` | `/xcra/v1/process` | Manually trigger queue processing |
+| `GET` | `/xcra/v1/logs` | List audit log entries |
+| `DELETE` | `/xcra/v1/logs/clear` | Clear all audit logs |
+| `GET` | `/xcra/v1/stats` | Get moderation statistics |
+| `POST` | `/xcra/v1/test` | Test AI provider connection |
 
 ## 🛠️ Development
 

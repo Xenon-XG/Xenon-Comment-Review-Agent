@@ -6,7 +6,7 @@
  * Dequeues pending comments, runs AI Agent moderation, and applies results.
  */
 
-namespace Xenon\CommentGuard;
+namespace Xenon\CommentReviewAgent;
 
 defined('ABSPATH') || exit;
 
@@ -34,29 +34,29 @@ class QueueProcessor
         add_filter('cron_schedules', [$this, 'add_cron_interval']);
 
         // Register cron event handler
-        add_action('commentguard_process_queue', [$this, 'process']);
+        add_action('xcra_process_queue', [$this, 'process']);
 
         // Schedule cron if not already scheduled or if interval changed
-        $settings = get_option('commentguard_settings', []);
+        $settings = get_option('xcra_settings', []);
         $interval_minutes = max(1, (int) ($settings['cron_interval'] ?? 1));
-        $schedule_name = 'commentguard_every_' . $interval_minutes . '_min';
+        $schedule_name = 'xcra_every_' . $interval_minutes . '_min';
 
-        $next = wp_next_scheduled('commentguard_process_queue');
+        $next = wp_next_scheduled('xcra_process_queue');
         if ($next) {
             // Check if schedule changed
-            $current_schedule = wp_get_schedule('commentguard_process_queue');
+            $current_schedule = wp_get_schedule('xcra_process_queue');
             if ($current_schedule !== $schedule_name) {
-                wp_clear_scheduled_hook('commentguard_process_queue');
-                wp_schedule_event(time(), $schedule_name, 'commentguard_process_queue');
+                wp_clear_scheduled_hook('xcra_process_queue');
+                wp_schedule_event(time(), $schedule_name, 'xcra_process_queue');
             }
         } else {
-            wp_schedule_event(time(), $schedule_name, 'commentguard_process_queue');
+            wp_schedule_event(time(), $schedule_name, 'xcra_process_queue');
         }
 
         // Cleanup old records twice daily
-        add_action('commentguard_cleanup', [$this, 'cleanup']);
-        if (!wp_next_scheduled('commentguard_cleanup')) {
-            wp_schedule_event(time(), 'twicedaily', 'commentguard_cleanup');
+        add_action('xcra_cleanup', [$this, 'cleanup']);
+        if (!wp_next_scheduled('xcra_cleanup')) {
+            wp_schedule_event(time(), 'twicedaily', 'xcra_cleanup');
         }
     }
 
@@ -65,13 +65,13 @@ class QueueProcessor
      */
     public function add_cron_interval(array $schedules): array
     {
-        $settings = get_option('commentguard_settings', []);
+        $settings = get_option('xcra_settings', []);
         $interval_minutes = max(1, (int) ($settings['cron_interval'] ?? 1));
 
-        $schedules['commentguard_every_' . $interval_minutes . '_min'] = [
+        $schedules['xcra_every_' . $interval_minutes . '_min'] = [
             'interval' => $interval_minutes * 60,
             /* translators: %d: number of minutes */
-            'display' => sprintf(__('Every %d Minute(s)', 'commentguard'), $interval_minutes),
+            'display' => sprintf(__('Every %d Minute(s)', 'xenon-comment-review-agent'), $interval_minutes),
         ];
         return $schedules;
     }
@@ -81,7 +81,7 @@ class QueueProcessor
      */
     public function process(): void
     {
-        $settings = get_option('commentguard_settings', []);
+        $settings = get_option('xcra_settings', []);
         $enabled = $settings['enabled'] ?? false;
 
         if (!$enabled) {
@@ -90,6 +90,9 @@ class QueueProcessor
 
         $queue = ModerationQueue::get_instance();
         $agent = ModerationAgent::get_instance();
+
+        // Recover items whose worker died mid-flight before claiming new ones.
+        $queue->requeue_stale(self::MAX_ATTEMPTS);
 
         $processed = 0;
         while ($processed < self::BATCH_SIZE) {
@@ -114,21 +117,22 @@ class QueueProcessor
             $queue->update($item->id, [
                 'status' => 'completed',
                 'result' => 'rejected',
-                'reason' => __('Comment was deleted', 'commentguard'),
+                'reason' => __('Comment was deleted', 'xenon-comment-review-agent'),
                 'processed_at' => current_time('mysql'),
             ]);
             return;
         }
 
-        // Skip if comment was already manually moderated (only on first processing)
-        // On retry (attempts > 0), reset comment to hold so AI can re-evaluate
+        // Skip if comment was already manually moderated (only on first processing —
+        // dequeue() has already counted this run, so attempts === 1 means first pass).
+        // On a retry, reset the comment to hold so the AI can re-evaluate it.
         if ($comment->comment_approved === '1' || $comment->comment_approved === 'trash' || $comment->comment_approved === 'spam') {
             if ((int) $item->attempts <= 1) {
                 // First processing — comment was moderated outside the plugin
                 $queue->update($item->id, [
                     'status' => 'completed',
                     'result' => 'approved',
-                    'reason' => __('Comment was already manually moderated', 'commentguard'),
+                    'reason' => __('Comment was already manually moderated', 'xenon-comment-review-agent'),
                     'processed_at' => current_time('mysql'),
                 ]);
                 return;
@@ -160,12 +164,12 @@ class QueueProcessor
         $result = $agent->moderate($context);
 
         if (!$result['success']) {
-            // Check if max attempts reached
-            $attempts = ((int) $item->attempts) + 1;
+            // Check if max attempts reached. dequeue() already counted this run.
+            $attempts = (int) $item->attempts;
             if ($attempts >= self::MAX_ATTEMPTS) {
                 $queue->update($item->id, [
                     'status' => 'error',
-                    'reason' => $result['error'] ?? __('Max attempts reached', 'commentguard'),
+                    'reason' => $result['error'] ?? __('Max attempts reached', 'xenon-comment-review-agent'),
                     'processed_at' => current_time('mysql'),
                 ]);
             } else {
@@ -181,7 +185,7 @@ class QueueProcessor
         $this->apply_result($comment, $result);
 
         // Determine provider/model info
-        $settings = get_option('commentguard_settings', []);
+        $settings = get_option('xcra_settings', []);
 
         // Update queue item
         $queue->update($item->id, [
@@ -218,21 +222,21 @@ class QueueProcessor
             case 'approve':
                 wp_set_comment_status($comment->comment_ID, 'approve');
                 // Store AI moderation meta
-                update_comment_meta($comment->comment_ID, '_ai_moderation_result', 'approved');
-                update_comment_meta($comment->comment_ID, '_ai_moderation_reason', $result['reason']);
+                update_comment_meta($comment->comment_ID, '_xcra_result', 'approved');
+                update_comment_meta($comment->comment_ID, '_xcra_reason', $result['reason']);
                 break;
 
             case 'reject':
                 wp_set_comment_status($comment->comment_ID, 'trash');
-                update_comment_meta($comment->comment_ID, '_ai_moderation_result', 'rejected');
-                update_comment_meta($comment->comment_ID, '_ai_moderation_reason', $result['reason']);
+                update_comment_meta($comment->comment_ID, '_xcra_result', 'rejected');
+                update_comment_meta($comment->comment_ID, '_xcra_reason', $result['reason']);
                 break;
 
             case 'flag':
             default:
                 // Keep as pending (hold) but mark as flagged
-                update_comment_meta($comment->comment_ID, '_ai_moderation_result', 'flagged');
-                update_comment_meta($comment->comment_ID, '_ai_moderation_reason', $result['reason']);
+                update_comment_meta($comment->comment_ID, '_xcra_result', 'flagged');
+                update_comment_meta($comment->comment_ID, '_xcra_reason', $result['reason']);
                 break;
         }
     }
@@ -242,7 +246,7 @@ class QueueProcessor
      */
     public function cleanup(): void
     {
-        $settings = get_option('commentguard_settings', []);
+        $settings = get_option('xcra_settings', []);
         $days = $settings['cleanup_days'] ?? 30;
 
         ModerationQueue::get_instance()->cleanup($days);

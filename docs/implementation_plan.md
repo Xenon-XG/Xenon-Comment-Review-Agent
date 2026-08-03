@@ -3,7 +3,7 @@
 一款基于 AI Agent 模式的 WordPress 评论异步审核插件。AI 通过 function calling 主动判断评论并执行审核动作。
 
 > [!IMPORTANT]
-> 插件将创建在 `c:\Users\Xenon\Desktop\ai-comment-moderator\` 目录下，与现有项目分开。
+> 插件将创建在 `c:\Users\Xenon\Desktop\xenon-comment-review-agent\` 目录下，与现有项目分开。
 
 ## 核心设计决策
 
@@ -32,7 +32,7 @@ AIProviderInterface (接口)
 
 ### 插件基础架构
 
-#### [NEW] [ai-comment-moderator.php](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/ai-comment-moderator.php)
+#### [NEW] [xenon-comment-review-agent.php](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/xenon-comment-review-agent.php)
 插件主入口文件：
 - 插件头部信息（Plugin Name, Version, Author 等）
 - 命名空间 `AICommentModerator`
@@ -41,14 +41,14 @@ AIProviderInterface (接口)
 - 初始化核心类
 - 注册激活/停用钩子
 
-#### [NEW] [includes/](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/includes/)
+#### [NEW] [includes/](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/includes/)
 PHP 类文件目录
 
 ---
 
 ### AI Provider 层
 
-#### [NEW] [includes/class-ai-provider-interface.php](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/includes/class-ai-provider-interface.php)
+#### [NEW] [includes/class-ai-provider-interface.php](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/includes/class-ai-provider-interface.php)
 AI 提供者接口定义：
 ```php
 interface AIProviderInterface {
@@ -59,14 +59,14 @@ interface AIProviderInterface {
 }
 ```
 
-#### [NEW] [includes/class-openai-provider.php](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/includes/class-openai-provider.php)
+#### [NEW] [includes/class-openai-provider.php](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/includes/class-openai-provider.php)
 OpenAI Provider 实现：
 - [chat()](file:///c:/Users/Xenon/Desktop/xhtheme-ai-toolbox/classes/class-xhtheme-aiblock.php#577-662) — 调用 OpenAI Chat Completions API（支持 function calling）
 - `validate_api_key()` — 验证 API Key 有效性
 - 支持配置模型（默认 `gpt-4o-mini`）、API Base URL（方便代理）
 - 超时处理与错误重试
 
-#### [NEW] [includes/class-ai-provider-manager.php](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/includes/class-ai-provider-manager.php)
+#### [NEW] [includes/class-ai-provider-manager.php](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/includes/class-ai-provider-manager.php)
 Provider 管理器：
 - 注册/获取 Provider
 - 获取当前激活的 Provider
@@ -76,7 +76,7 @@ Provider 管理器：
 
 ### AI Agent 系统
 
-#### [NEW] [includes/class-moderation-agent.php](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/includes/class-moderation-agent.php)
+#### [NEW] [includes/class-moderation-agent.php](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/includes/class-moderation-agent.php)
 审核 Agent 核心，基于 function calling 设计：
 
 **System Prompt** — 定义 AI 角色为评论审核专家，说明审核标准
@@ -110,9 +110,9 @@ Provider 管理器：
 
 ### 审核队列系统
 
-#### [NEW] [includes/class-moderation-queue.php](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/includes/class-moderation-queue.php)
+#### [NEW] [includes/class-moderation-queue.php](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/includes/class-moderation-queue.php)
 审核队列管理：
-- 创建自定义数据库表 `{prefix}ai_comment_queue`
+- 创建自定义数据库表 `{prefix}xcra_queue`
   - [id](file:///c:/Users/Xenon/Desktop/xhtheme-ai-toolbox/classes/class-xhtheme-admin.php#667-777), `comment_id`, [status](file:///c:/Users/Xenon/Desktop/xhtheme-ai-toolbox/classes/class-xhtheme-comment.php#576-602)(pending/processing/completed/error), `result`(approved/rejected/flagged), `reason`, `ai_provider`, `attempts`, `created_at`, `processed_at`
 - [enqueue(int $comment_id)](file:///c:/Users/Xenon/Desktop/xhtheme-ai-toolbox/classes/class-xhtheme-thread.php#365-383) — 加入队列
 - `dequeue()` — 获取下一个待处理任务
@@ -120,7 +120,7 @@ Provider 管理器：
 - `get_stats()` — 获取队列统计信息
 - [cleanup(int $days)](file:///c:/Users/Xenon/Desktop/xhtheme-ai-toolbox/classes/class-xhtheme-cronqueue.php#868-955) — 清理历史记录
 
-#### [NEW] [includes/class-queue-processor.php](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/includes/class-queue-processor.php)
+#### [NEW] [includes/class-queue-processor.php](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/includes/class-queue-processor.php)
 队列处理器：
 - 注册 WP-Cron 事件（每分钟检查一次）
 - `process_next()` — 取出一条待处理评论 → 调用 Agent → 执行结果
@@ -135,7 +135,7 @@ Provider 管理器：
 
 ### 评论 Hook 集成
 
-#### [NEW] [includes/class-comment-hooks.php](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/includes/class-comment-hooks.php)
+#### [NEW] [includes/class-comment-hooks.php](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/includes/class-comment-hooks.php)
 WordPress 评论钩子集成：
 - [comment_post](file:///c:/Users/Xenon/Desktop/xhtheme-ai-toolbox/classes/class-xhtheme-interact.php#834-880) hook — 新评论提交时加入审核队列
 - 跳过已登录管理员的评论（可配置）
@@ -147,29 +147,29 @@ WordPress 评论钩子集成：
 
 ### 后台管理 & React SPA 设置页
 
-#### [NEW] [includes/class-admin.php](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/includes/class-admin.php)
+#### [NEW] [includes/class-admin.php](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/includes/class-admin.php)
 后台管理类：
 - 注册管理菜单页面（评论菜单下的子菜单）
-- 渲染 React 挂载点 `<div id="ai-comment-moderator-root">`
+- 渲染 React 挂载点 `<div id="xenon-comment-review-agent-root">`
 - 注册并加载 React 脚本和样式
 - 传递 `wp_localize_script` 数据（REST URL、nonce、当前设置）
 - 显示 admin_notices（提醒开启审核队列）
 - 检测 WordPress 是否已开启"评论必须经过人工审核"
 
-#### [NEW] [includes/class-rest-api.php](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/includes/class-rest-api.php)
+#### [NEW] [includes/class-rest-api.php](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/includes/class-rest-api.php)
 REST API 端点（供 React 前端调用）：
-- `GET /ai-moderator/v1/settings` — 获取设置
-- `POST /ai-moderator/v1/settings` — 保存设置
-- `GET /ai-moderator/v1/queue` — 获取队列列表（分页、筛选）
-- `POST /ai-moderator/v1/queue/retry/{id}` — 重试审核
-- `GET /ai-moderator/v1/stats` — 获取审核统计
-- `GET /ai-moderator/v1/logs` — 获取审核日志
-- `POST /ai-moderator/v1/test` — 测试 API 连接
+- `GET /xcra/v1/settings` — 获取设置
+- `POST /xcra/v1/settings` — 保存设置
+- `GET /xcra/v1/queue` — 获取队列列表（分页、筛选）
+- `POST /xcra/v1/queue/retry/{id}` — 重试审核
+- `GET /xcra/v1/stats` — 获取审核统计
+- `GET /xcra/v1/logs` — 获取审核日志
+- `POST /xcra/v1/test` — 测试 API 连接
 
-#### [NEW] [src/settings.js](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/src/settings.js)
+#### [NEW] [src/settings.js](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/src/settings.js)
 React SPA 入口文件
 
-#### [NEW] [src/components/App.jsx](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/src/components/App.jsx)
+#### [NEW] [src/components/App.jsx](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/src/components/App.jsx)
 React 主组件，包含 Tab 导航：
 - **基础设置** — AI Provider 选择、API Key、模型、API Base URL
 - **审核配置** — 审核规则、是否跳过管理员、自定义 System Prompt
@@ -177,19 +177,19 @@ React 主组件，包含 Tab 导航：
 - **审核日志** — 查看历史审核记录（当日志功能启用时）
 - **统计看板** — 审核通过率、拒绝率等
 
-#### [NEW] [src/components/SettingsTab.jsx](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/src/components/SettingsTab.jsx)
-#### [NEW] [src/components/QueueTab.jsx](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/src/components/QueueTab.jsx)
-#### [NEW] [src/components/LogsTab.jsx](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/src/components/LogsTab.jsx)
-#### [NEW] [src/components/StatsTab.jsx](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/src/components/StatsTab.jsx)
-#### [NEW] [src/styles/admin.css](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/src/styles/admin.css)
+#### [NEW] [src/components/SettingsTab.jsx](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/src/components/SettingsTab.jsx)
+#### [NEW] [src/components/QueueTab.jsx](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/src/components/QueueTab.jsx)
+#### [NEW] [src/components/LogsTab.jsx](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/src/components/LogsTab.jsx)
+#### [NEW] [src/components/StatsTab.jsx](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/src/components/StatsTab.jsx)
+#### [NEW] [src/styles/admin.css](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/src/styles/admin.css)
 
 ---
 
 ### 审核日志
 
-#### [NEW] [includes/class-audit-log.php](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/includes/class-audit-log.php)
+#### [NEW] [includes/class-audit-log.php](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/includes/class-audit-log.php)
 审核日志（通过设置开关控制）：
-- 自定义数据库表 `{prefix}ai_comment_audit_log`
+- 自定义数据库表 `{prefix}xcra_audit_log`
   - [id](file:///c:/Users/Xenon/Desktop/xhtheme-ai-toolbox/classes/class-xhtheme-admin.php#667-777), `comment_id`, [action](file:///c:/Users/Xenon/Desktop/xhtheme-ai-toolbox/classes/class-xhtheme-thread.php#911-918), `reason`, `ai_provider`, `ai_model`, `raw_response`, `created_at`
 - [log(int $comment_id, string $action, string $reason, array $meta)](file:///c:/Users/Xenon/Desktop/xhtheme-ai-toolbox/aitoolbox.php#131-139) — 记录日志
 - `get_logs(array $filters)` — 查询日志（分页+筛选）
@@ -199,10 +199,10 @@ React 主组件，包含 Tab 导航：
 
 ### 构建和配置文件
 
-#### [NEW] [package.json](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/package.json)
+#### [NEW] [package.json](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/package.json)
 使用 `@wordpress/scripts` 构建 React SPA
 
-#### [NEW] [readme.txt](file:///c:/Users/Xenon/Desktop/ai-comment-moderator/readme.txt)
+#### [NEW] [readme.txt](file:///c:/Users/Xenon/Desktop/xenon-comment-review-agent/readme.txt)
 WordPress.org 标准 readme
 
 ---
@@ -210,8 +210,8 @@ WordPress.org 标准 readme
 ## 插件目录结构总览
 
 ```
-ai-comment-moderator/
-├── ai-comment-moderator.php       # 主入口
+xenon-comment-review-agent/
+├── xenon-comment-review-agent.php       # 主入口
 ├── package.json                   # 前端构建配置
 ├── readme.txt                     # WP 插件说明
 │
@@ -257,7 +257,7 @@ ai-comment-moderator/
 **1. 插件激活测试**
 - 将插件目录放入 `wp-content/plugins/`
 - 在 WordPress 后台"插件"页面激活插件
-- 验证：无 PHP Fatal Error，数据库自动创建 `ai_comment_queue` 和 `ai_comment_audit_log` 表
+- 验证：无 PHP Fatal Error，数据库自动创建 `xcra_queue` 和 `xcra_audit_log` 表
 
 **2. 设置页面测试**
 - 访问 WP 后台 → 评论 → AI 审核
@@ -271,6 +271,6 @@ ai-comment-moderator/
 **4. 评论审核流程测试**
 - 在前台以游客身份提交一条评论
 - 验证评论进入待审核状态
-- 验证 `ai_comment_queue` 表中有对应记录（status=pending）
+- 验证 `xcra_queue` 表中有对应记录（status=pending）
 - 等待 WP-Cron 执行（或手动触发）
 - 验证 AI Agent 调用后评论被正确处理（通过/拒绝/标记）

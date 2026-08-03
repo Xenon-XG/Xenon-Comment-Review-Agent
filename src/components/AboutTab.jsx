@@ -1,20 +1,20 @@
 import { Card, CardBody, CardHeader, ExternalLink } from '@wordpress/components';
 import { useLang } from '../i18n';
 
-const { version } = window.commentguardData || {};
+const { version } = window.xcraData || {};
 
 export default function AboutTab() {
     const { t } = useLang();
 
     return (
-        <div className="acm-about-tab">
+        <div className="xcra-about-tab">
             {/* License Section */}
-            <Card className="acm-card">
+            <Card className="xcra-card">
                 <CardHeader>
-                    <h2 className="acm-card-title">{t('about.license_title')}</h2>
+                    <h2 className="xcra-card-title">{t('about.license_title')}</h2>
                 </CardHeader>
                 <CardBody>
-                    <ol className="acm-about-list">
+                    <ol className="xcra-about-list">
                         <li>{t('about.license_1')}</li>
                         <li>{t('about.license_2')}</li>
                     </ol>
@@ -22,12 +22,12 @@ export default function AboutTab() {
             </Card>
 
             {/* Usage Notes */}
-            <Card className="acm-card">
+            <Card className="xcra-card">
                 <CardHeader>
-                    <h2 className="acm-card-title">{t('about.usage_title')}</h2>
+                    <h2 className="xcra-card-title">{t('about.usage_title')}</h2>
                 </CardHeader>
                 <CardBody>
-                    <ol className="acm-about-list">
+                    <ol className="xcra-about-list">
                         <li>{t('about.usage_1')}</li>
                         <li>{t('about.usage_2')}</li>
                         <li>{t('about.usage_3')}</li>
@@ -37,16 +37,16 @@ export default function AboutTab() {
             </Card>
 
             {/* Plugin Info Table */}
-            <Card className="acm-card">
+            <Card className="xcra-card">
                 <CardHeader>
-                    <h2 className="acm-card-title">{t('about.info_title')}</h2>
+                    <h2 className="xcra-card-title">{t('about.info_title')}</h2>
                 </CardHeader>
                 <CardBody>
-                    <table className="acm-about-table">
+                    <table className="xcra-about-table">
                         <tbody>
                             <tr>
                                 <th>{t('about.info_name')}</th>
-                                <td>CommentGuard</td>
+                                <td>Xenon Comment Review Agent</td>
                             </tr>
                             <tr>
                                 <th>{t('about.info_version')}</th>
@@ -74,14 +74,14 @@ export default function AboutTab() {
             </Card>
 
             {/* GitHub Link */}
-            <Card className="acm-card">
+            <Card className="xcra-card">
                 <CardHeader>
-                    <h2 className="acm-card-title">{t('about.links_title')}</h2>
+                    <h2 className="xcra-card-title">{t('about.links_title')}</h2>
                 </CardHeader>
                 <CardBody>
-                    <div className="acm-about-links">
-                        <ExternalLink href="https://github.com/Xenon-XG/CommentGuard-WordPress">
-                            GitHub — Xenon-XG/CommentGuard-WordPress
+                    <div className="xcra-about-links">
+                        <ExternalLink href="https://github.com/Xenon-XG/Xenon-Comment-Review-Agent">
+                            GitHub — Xenon-XG/Xenon-Comment-Review-Agent
                         </ExternalLink>
                     </div>
                 </CardBody>

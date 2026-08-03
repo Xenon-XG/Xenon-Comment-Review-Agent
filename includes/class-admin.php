@@ -6,7 +6,7 @@
  * and handles admin notices.
  */
 
-namespace Xenon\CommentGuard;
+namespace Xenon\CommentReviewAgent;
 
 defined('ABSPATH') || exit;
 
@@ -35,10 +35,10 @@ class Admin
     public function add_menu(): void
     {
         add_comments_page(
-            __('AI 评论审核', 'commentguard'),
-            __('AI 审核', 'commentguard'),
+            __('AI 评论审核', 'xenon-comment-review-agent'),
+            __('AI 审核', 'xenon-comment-review-agent'),
             'manage_options',
-            'commentguard',
+            'xenon-comment-review-agent',
             [$this, 'render_page']
         );
     }
@@ -48,7 +48,7 @@ class Admin
      */
     public function render_page(): void
     {
-        echo '<div id="commentguard-root"></div>';
+        echo '<div id="xcra-root"></div>';
     }
 
     /**
@@ -57,44 +57,44 @@ class Admin
     public function enqueue_scripts(string $hook): void
     {
         // Only load on our page
-        if ($hook !== 'comments_page_commentguard') {
+        if ($hook !== 'comments_page_xenon-comment-review-agent') {
             return;
         }
 
-        $asset_file = COMMENTGUARD_DIR . 'build/settings.asset.php';
+        $asset_file = XCRA_DIR . 'build/settings.asset.php';
         $asset = file_exists($asset_file) ? require $asset_file : [
             'dependencies' => ['wp-element', 'wp-components', 'wp-api-fetch', 'wp-i18n'],
-            'version' => COMMENTGUARD_VERSION,
+            'version' => XCRA_VERSION,
         ];
 
         wp_enqueue_script(
-            'ai-comment-moderator-settings',
-            COMMENTGUARD_URL . 'build/settings.js',
+            'xcra-settings',
+            XCRA_URL . 'build/settings.js',
             $asset['dependencies'],
             $asset['version'],
             true
         );
 
         wp_enqueue_style(
-            'ai-comment-moderator-settings',
-            COMMENTGUARD_URL . 'build/settings.css',
+            'xcra-settings',
+            XCRA_URL . 'build/settings.css',
             ['wp-components'],
             $asset['version']
         );
 
         // Pass data to React
-        $settings = get_option('commentguard_settings', []);
+        $settings = get_option('xcra_settings', []);
         $provider_manager = AIProviderManager::get_instance();
 
-        wp_localize_script('ai-comment-moderator-settings', 'commentguardData', [
-            'restUrl' => rest_url(COMMENTGUARD_REST_NAMESPACE),
+        wp_localize_script('xcra-settings', 'xcraData', [
+            'restUrl' => rest_url(XCRA_REST_NAMESPACE),
             'nonce' => wp_create_nonce('wp_rest'),
             'settings' => $this->get_settings_for_frontend($settings),
             'providers' => $provider_manager->get_providers_info(),
             'defaultSystemPrompt' => ModerationAgent::get_instance()->get_default_system_prompt(),
             'wpModerationEnabled' => get_option('comment_moderation') === '1',
             'discussionSettingsUrl' => admin_url('options-discussion.php'),
-            'version' => COMMENTGUARD_VERSION,
+            'version' => XCRA_VERSION,
         ]);
     }
 
@@ -115,6 +115,8 @@ class Admin
             'audit_log_enabled' => false,
             'cleanup_days' => 30,
             'cron_interval' => 1,
+            'ui_language' => 'en',
+            'ui_language_name' => 'English',
         ];
 
         $merged = wp_parse_args($settings, $defaults);
@@ -139,20 +141,20 @@ class Admin
     public function show_notices(): void
     {
         // Notice: WordPress comment moderation not enabled
-        if (get_transient('commentguard_needs_moderation')) {
-            $settings = get_option('commentguard_settings', []);
+        if (get_transient('xcra_needs_moderation')) {
+            $settings = get_option('xcra_settings', []);
             $enabled = $settings['enabled'] ?? false;
 
             if ($enabled && get_option('comment_moderation') !== '1') {
                 ?>
                 <div class="notice notice-warning is-dismissible">
                     <p>
-                        <strong><?php esc_html_e('CommentGuard:', 'commentguard'); ?></strong>
+                        <strong><?php esc_html_e('Xenon Comment Review Agent:', 'xenon-comment-review-agent'); ?></strong>
                         <?php
                         printf(
                             /* translators: %s: URL to discussion settings */
-                            esc_html__('为了让 AI 审核正常工作，请前往 %s 并启用「评论必须经人工批准」选项。', 'commentguard'),
-                            '<a href="' . esc_url(admin_url('options-discussion.php')) . '">' . esc_html__('讨论设置', 'commentguard') . '</a>'
+                            esc_html__('为了让 AI 审核正常工作，请前往 %s 并启用「评论必须经人工批准」选项。', 'xenon-comment-review-agent'),
+                            '<a href="' . esc_url(admin_url('options-discussion.php')) . '">' . esc_html__('讨论设置', 'xenon-comment-review-agent') . '</a>'
                         );
                         ?>
                     </p>
@@ -162,17 +164,17 @@ class Admin
         }
 
         // Notice: Plugin just activated
-        if (get_transient('commentguard_activated')) {
-            delete_transient('commentguard_activated');
+        if (get_transient('xcra_activated')) {
+            delete_transient('xcra_activated');
             ?>
             <div class="notice notice-success is-dismissible">
                 <p>
-                    <strong><?php esc_html_e('CommentGuard', 'commentguard'); ?></strong> —
+                    <strong><?php esc_html_e('Xenon Comment Review Agent', 'xenon-comment-review-agent'); ?></strong> —
                     <?php
                     printf(
                         /* translators: %s: URL to settings page */
-                        esc_html__('插件已激活！请前往 %s 配置 AI 接口。', 'commentguard'),
-                        '<a href="' . esc_url(admin_url('edit-comments.php?page=commentguard')) . '">' . esc_html__('设置页面', 'commentguard') . '</a>'
+                        esc_html__('插件已激活！请前往 %s 配置 AI 接口。', 'xenon-comment-review-agent'),
+                        '<a href="' . esc_url(admin_url('edit-comments.php?page=xenon-comment-review-agent')) . '">' . esc_html__('设置页面', 'xenon-comment-review-agent') . '</a>'
                     );
                     ?>
                 </p>
@@ -185,7 +187,7 @@ class Admin
         if (isset($_GET['ai_remoderated'])) {
             ?>
             <div class="notice notice-success is-dismissible">
-                <p><?php esc_html_e('评论已重新加入 AI 审核队列。', 'commentguard'); ?></p>
+                <p><?php esc_html_e('评论已重新加入 AI 审核队列。', 'xenon-comment-review-agent'); ?></p>
             </div>
             <?php
         }

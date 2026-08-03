@@ -18,16 +18,16 @@ export default function QueueTab({ showNotice }) {
     const [jumpPage, setJumpPage] = useState('');
 
     const STATUS_LABELS = {
-        pending: { text: '⏳ ' + t('queue.pending'), className: 'acm-status-pending' },
-        processing: { text: '🔄 ' + t('queue.processing'), className: 'acm-status-processing' },
-        completed: { text: '✅ ' + t('queue.completed'), className: 'acm-status-completed' },
-        error: { text: '❌ ' + t('queue.error'), className: 'acm-status-error' },
+        pending: { text: '⏳ ' + t('queue.pending'), className: 'xcra-status-pending' },
+        processing: { text: '🔄 ' + t('queue.processing'), className: 'xcra-status-processing' },
+        completed: { text: '✅ ' + t('queue.completed'), className: 'xcra-status-completed' },
+        error: { text: '❌ ' + t('queue.error'), className: 'xcra-status-error' },
     };
 
     const RESULT_LABELS = {
-        approved: { text: '✅ ' + t('shared.result_approved'), className: 'acm-result-approved' },
-        rejected: { text: '🚫 ' + t('shared.result_rejected'), className: 'acm-result-rejected' },
-        flagged: { text: '⚠️ ' + t('shared.result_flagged'), className: 'acm-result-flagged' },
+        approved: { text: '✅ ' + t('shared.result_approved'), className: 'xcra-result-approved' },
+        rejected: { text: '🚫 ' + t('shared.result_rejected'), className: 'xcra-result-rejected' },
+        flagged: { text: '⚠️ ' + t('shared.result_flagged'), className: 'xcra-result-flagged' },
     };
 
     const fetchQueue = useCallback(async () => {
@@ -36,7 +36,7 @@ export default function QueueTab({ showNotice }) {
         try {
             const params = new URLSearchParams({ page, per_page: perPage });
             if (statusFilter) params.append('status', statusFilter);
-            const res = await apiFetch({ path: `/ai-moderator/v1/queue?${params}` });
+            const res = await apiFetch({ path: `/xcra/v1/queue?${params}` });
             setItems(res.items || []);
             setTotal(res.total || 0);
             setPages(res.pages || 1);
@@ -50,7 +50,7 @@ export default function QueueTab({ showNotice }) {
 
     const handleRetry = async (id) => {
         try {
-            await apiFetch({ path: `/ai-moderator/v1/queue/retry/${id}`, method: 'POST' });
+            await apiFetch({ path: `/xcra/v1/queue/retry/${id}`, method: 'POST' });
             showNotice(t('queue.retry_success'));
             fetchQueue();
         } catch (err) {
@@ -60,7 +60,7 @@ export default function QueueTab({ showNotice }) {
 
     const handleDelete = async (id) => {
         try {
-            await apiFetch({ path: `/ai-moderator/v1/queue/delete/${id}`, method: 'DELETE' });
+            await apiFetch({ path: `/xcra/v1/queue/delete/${id}`, method: 'DELETE' });
             fetchQueue();
         } catch (err) {
             showNotice(err.message || t('queue.delete_failed'), 'error');
@@ -70,7 +70,7 @@ export default function QueueTab({ showNotice }) {
     const handleManualProcess = async () => {
         setProcessing(true);
         try {
-            const res = await apiFetch({ path: '/ai-moderator/v1/process', method: 'POST' });
+            const res = await apiFetch({ path: '/xcra/v1/process', method: 'POST' });
             showNotice(res.message);
             fetchQueue();
         } catch (err) {
@@ -86,7 +86,7 @@ export default function QueueTab({ showNotice }) {
         setBatchLoading(true);
         try {
             const res = await apiFetch({
-                path: '/ai-moderator/v1/queue/batch',
+                path: '/xcra/v1/queue/batch',
                 method: 'POST',
                 data: { ids: selectedIds, action },
             });
@@ -121,8 +121,8 @@ export default function QueueTab({ showNotice }) {
     };
 
     return (
-        <div className="acm-queue-tab">
-            <div className="acm-queue-toolbar">
+        <div className="xcra-queue-tab">
+            <div className="xcra-queue-toolbar">
                 <SelectControl
                     value={statusFilter}
                     options={[
@@ -145,8 +145,8 @@ export default function QueueTab({ showNotice }) {
                     onChange={(val) => { setPerPage(Number(val)); setPage(1); }}
                     __nextHasNoMarginBottom
                 />
-                <span className="acm-queue-count">{total} {t('queue.records')}</span>
-                <Button variant="secondary" onClick={handleManualProcess} disabled={processing} className="acm-process-btn">
+                <span className="xcra-queue-count">{total} {t('queue.records')}</span>
+                <Button variant="secondary" onClick={handleManualProcess} disabled={processing} className="xcra-process-btn">
                     {processing && <Spinner />}
                     {t('queue.process')}
                 </Button>
@@ -157,8 +157,8 @@ export default function QueueTab({ showNotice }) {
 
             {/* Batch action bar */}
             {selectedIds.length > 0 && (
-                <div className="acm-batch-bar">
-                    <span className="acm-batch-count">
+                <div className="xcra-batch-bar">
+                    <span className="xcra-batch-count">
                         {t('batch.selected').replace('%d', selectedIds.length)}
                     </span>
                     <Button
@@ -181,14 +181,14 @@ export default function QueueTab({ showNotice }) {
             )}
 
             {loading ? (
-                <div className="acm-loading"><Spinner /></div>
+                <div className="xcra-loading"><Spinner /></div>
             ) : items.length === 0 ? (
-                <div className="acm-empty">{t('queue.empty')}</div>
+                <div className="xcra-empty">{t('queue.empty')}</div>
             ) : (
-                <table className="acm-table widefat striped">
+                <table className="xcra-table widefat striped">
                     <thead>
                         <tr>
-                            <th className="acm-col-check">
+                            <th className="xcra-col-check">
                                 <input
                                     type="checkbox"
                                     checked={selectedIds.length === items.length && items.length > 0}
@@ -207,15 +207,15 @@ export default function QueueTab({ showNotice }) {
                     </thead>
                     <tbody>
                         {items.map((item) => (
-                            <tr key={item.id} className={selectedIds.includes(item.id) ? 'acm-row-selected' : ''}>
-                                <td className="acm-col-check">
+                            <tr key={item.id} className={selectedIds.includes(item.id) ? 'xcra-row-selected' : ''}>
+                                <td className="xcra-col-check">
                                     <input
                                         type="checkbox"
                                         checked={selectedIds.includes(item.id)}
                                         onChange={() => toggleSelectItem(item.id)}
                                     />
                                 </td>
-                                <td className="acm-comment-cell">
+                                <td className="xcra-comment-cell">
                                     {item.comment_content
                                         ? item.comment_content.substring(0, 60) + (item.comment_content.length > 60 ? '...' : '')
                                         : <em>{t('queue.comment_deleted')}</em>
@@ -235,11 +235,11 @@ export default function QueueTab({ showNotice }) {
                                         </span>
                                     ) : '—'}
                                 </td>
-                                <td className="acm-reason-cell" title={item.reason || ''}>
+                                <td className="xcra-reason-cell" title={item.reason || ''}>
                                     {item.reason ? item.reason.substring(0, 40) + (item.reason.length > 40 ? '...' : '') : '—'}
                                 </td>
-                                <td className="acm-time-cell">{item.created_at || '—'}</td>
-                                <td className="acm-actions-cell">
+                                <td className="xcra-time-cell">{item.created_at || '—'}</td>
+                                <td className="xcra-actions-cell">
                                     {(item.status === 'error' || item.status === 'completed') && (
                                         <Button variant="link" onClick={() => handleRetry(item.id)}>
                                             {t('queue.retry')}
@@ -256,7 +256,7 @@ export default function QueueTab({ showNotice }) {
             )}
 
             {pages > 1 && (
-                <div className="acm-pagination">
+                <div className="xcra-pagination">
                     <Button disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
                         ‹ {t('queue.prev_page')}
                     </Button>
@@ -264,7 +264,7 @@ export default function QueueTab({ showNotice }) {
                     <Button disabled={page >= pages} onClick={() => setPage(p => p + 1)}>
                         {t('queue.next_page')} ›
                     </Button>
-                    <span className="acm-page-jump">
+                    <span className="xcra-page-jump">
                         <input
                             type="number"
                             min="1"
@@ -273,9 +273,9 @@ export default function QueueTab({ showNotice }) {
                             onChange={(e) => setJumpPage(e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && handleJumpPage()}
                             placeholder={t('queue.goto_page')}
-                            className="acm-page-input"
+                            className="xcra-page-input"
                         />
-                        <Button variant="secondary" onClick={handleJumpPage} className="acm-goto-btn">
+                        <Button variant="secondary" onClick={handleJumpPage} className="xcra-goto-btn">
                             GO
                         </Button>
                     </span>

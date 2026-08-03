@@ -31,7 +31,7 @@ export default function SettingsTab({ initialSettings, providers, defaultSystemP
             delete payload.api_key_set;
 
             const result = await apiFetch({
-                path: '/ai-moderator/v1/settings',
+                path: '/xcra/v1/settings',
                 method: 'POST',
                 data: payload,
             });
@@ -41,8 +41,8 @@ export default function SettingsTab({ initialSettings, providers, defaultSystemP
             if (result.settings) {
                 setSettings(result.settings);
                 // Sync to global so tab switches get fresh data
-                if (window.commentguardData) {
-                    window.commentguardData.settings = result.settings;
+                if (window.xcraData) {
+                    window.xcraData.settings = result.settings;
                 }
             }
             setNewApiKey('');
@@ -56,7 +56,7 @@ export default function SettingsTab({ initialSettings, providers, defaultSystemP
         setTesting(true);
         try {
             const res = await apiFetch({
-                path: '/ai-moderator/v1/test',
+                path: '/xcra/v1/test',
                 method: 'POST',
                 data: {
                     provider: settings.ai_provider,
@@ -73,8 +73,8 @@ export default function SettingsTab({ initialSettings, providers, defaultSystemP
     };
 
     return (
-        <div className="acm-settings-tab">
-            <Card className="acm-card">
+        <div className="xcra-settings-tab">
+            <Card className="xcra-card">
                 <CardHeader><h2>{t('settings.enable_title')}</h2></CardHeader>
                 <CardBody>
                     <ToggleControl
@@ -86,7 +86,7 @@ export default function SettingsTab({ initialSettings, providers, defaultSystemP
                 </CardBody>
             </Card>
 
-            <Card className="acm-card">
+            <Card className="xcra-card">
                 <CardHeader><h2>{t('settings.ai_config_title')}</h2></CardHeader>
                 <CardBody>
                     <SelectControl
@@ -102,7 +102,7 @@ export default function SettingsTab({ initialSettings, providers, defaultSystemP
                         onChange={(val) => updateSetting('ai_model', val)}
                         help={t('settings.model_help')}
                     />
-                    <div className="acm-api-key-field">
+                    <div className="xcra-api-key-field">
                         <TextControl
                             label="API Key"
                             type="password"
@@ -119,7 +119,7 @@ export default function SettingsTab({ initialSettings, providers, defaultSystemP
                         onChange={(val) => updateSetting('api_base_url', val)}
                         help={t('settings.base_url_help')}
                     />
-                    <div className="acm-button-group">
+                    <div className="xcra-button-group">
                         <Button variant="secondary" onClick={handleTest} disabled={testing}>
                             {testing && <Spinner />}
                             {t('settings.test_connection')}
@@ -128,7 +128,7 @@ export default function SettingsTab({ initialSettings, providers, defaultSystemP
                 </CardBody>
             </Card>
 
-            <Card className="acm-card">
+            <Card className="xcra-card">
                 <CardHeader><h2>{t('settings.moderation_title')}</h2></CardHeader>
                 <CardBody>
                     <ToggleControl
@@ -168,7 +168,7 @@ export default function SettingsTab({ initialSettings, providers, defaultSystemP
                 </CardBody>
             </Card>
 
-            <Card className="acm-card">
+            <Card className="xcra-card">
                 <CardHeader><h2>{t('settings.prompt_title')}</h2></CardHeader>
                 <CardBody>
                     <TextareaControl
@@ -183,8 +183,8 @@ export default function SettingsTab({ initialSettings, providers, defaultSystemP
                 </CardBody>
             </Card>
 
-            <div className="acm-save-bar">
-                <Button variant="primary" onClick={handleSave} disabled={saving} className="acm-save-btn">
+            <div className="xcra-save-bar">
+                <Button variant="primary" onClick={handleSave} disabled={saving} className="xcra-save-btn">
                     {saving && <Spinner />}
                     {t('settings.save')}
                 </Button>

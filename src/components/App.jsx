@@ -7,7 +7,7 @@ import StatsTab from './StatsTab';
 import AboutTab from './AboutTab';
 import { LangProvider, useLang } from '../i18n';
 
-const { settings: initialSettings, providers, defaultSystemPrompt, wpModerationEnabled, discussionSettingsUrl, version } = window.commentguardData || {};
+const { settings: initialSettings, providers, defaultSystemPrompt, wpModerationEnabled, discussionSettingsUrl, version } = window.xcraData || {};
 
 function AppInner() {
     const [globalNotice, setGlobalNotice] = useState(null);
@@ -19,23 +19,23 @@ function AppInner() {
     }, []);
 
     const tabs = [
-        { name: 'settings', title: t('app.tabs.settings'), className: 'acm-tab' },
-        { name: 'queue', title: t('app.tabs.queue'), className: 'acm-tab' },
-        { name: 'logs', title: t('app.tabs.logs'), className: 'acm-tab' },
-        { name: 'stats', title: t('app.tabs.stats'), className: 'acm-tab' },
-        { name: 'about', title: t('app.tabs.about'), className: 'acm-tab' },
+        { name: 'settings', title: t('app.tabs.settings'), className: 'xcra-tab' },
+        { name: 'queue', title: t('app.tabs.queue'), className: 'xcra-tab' },
+        { name: 'logs', title: t('app.tabs.logs'), className: 'xcra-tab' },
+        { name: 'stats', title: t('app.tabs.stats'), className: 'xcra-tab' },
+        { name: 'about', title: t('app.tabs.about'), className: 'xcra-tab' },
     ];
 
     return (
-        <div className="acm-app">
-            <div className="acm-header">
-                <h1 className="acm-title">
-                    <span className="acm-logo">🤖</span>
+        <div className="xcra-app">
+            <div className="xcra-header">
+                <h1 className="xcra-title">
+                    <span className="xcra-logo">🤖</span>
                     {t('app.title')}
-                    <span className="acm-version">v{version}</span>
+                    <span className="xcra-version">v{version}</span>
                 </h1>
                 <select
-                    className="acm-lang-select"
+                    className="xcra-lang-select"
                     value={lang}
                     onChange={(e) => changeLang(e.target.value)}
                 >
@@ -46,7 +46,7 @@ function AppInner() {
             </div>
 
             {!wpModerationEnabled && (
-                <Notice status="warning" isDismissible={false} className="acm-moderation-notice">
+                <Notice status="warning" isDismissible={false} className="xcra-moderation-notice">
                     {t('app.moderation_warning')}
                     {' '}
                     <a href={discussionSettingsUrl}>
@@ -60,13 +60,13 @@ function AppInner() {
                     status={globalNotice.type}
                     isDismissible={true}
                     onDismiss={() => setGlobalNotice(null)}
-                    className="acm-global-notice"
+                    className="xcra-global-notice"
                 >
                     {globalNotice.message}
                 </Notice>
             )}
 
-            <TabPanel tabs={tabs} className="acm-tab-panel">
+            <TabPanel tabs={tabs} className="xcra-tab-panel">
                 {(tab) => {
                     switch (tab.name) {
                         case 'settings':

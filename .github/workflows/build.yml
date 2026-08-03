@@ -31,18 +31,18 @@ jobs:
       - name: Create plugin zip
         run: |
           mkdir -p dist
-          rsync -av --exclude-from='.distignore' ./ dist/commentguard/
+          rsync -av --exclude-from='.distignore' ./ dist/xenon-comment-review-agent/
           cd dist
-          zip -r commentguard.zip commentguard/
+          zip -r xenon-comment-review-agent.zip xenon-comment-review-agent/
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: commentguard
-          path: dist/commentguard.zip
+          name: xenon-comment-review-agent
+          path: dist/xenon-comment-review-agent.zip
 
       - name: Upload to Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/commentguard.zip
+          files: dist/xenon-comment-review-agent.zip

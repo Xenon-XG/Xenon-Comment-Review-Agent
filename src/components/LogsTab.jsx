@@ -19,9 +19,9 @@ export default function LogsTab({ showNotice }) {
     const [jumpPage, setJumpPage] = useState('');
 
     const ACTION_LABELS = {
-        approve: { text: '✅ ' + t('logs.approved'), className: 'acm-result-approved' },
-        reject: { text: '🚫 ' + t('logs.rejected'), className: 'acm-result-rejected' },
-        flag: { text: '⚠️ ' + t('logs.flagged'), className: 'acm-result-flagged' },
+        approve: { text: '✅ ' + t('logs.approved'), className: 'xcra-result-approved' },
+        reject: { text: '🚫 ' + t('logs.rejected'), className: 'xcra-result-rejected' },
+        flag: { text: '⚠️ ' + t('logs.flagged'), className: 'xcra-result-flagged' },
     };
 
     const fetchLogs = useCallback(async () => {
@@ -30,7 +30,7 @@ export default function LogsTab({ showNotice }) {
         try {
             const params = new URLSearchParams({ page, per_page: perPage });
             if (actionFilter) params.append('action', actionFilter);
-            const res = await apiFetch({ path: `/ai-moderator/v1/logs?${params}` });
+            const res = await apiFetch({ path: `/xcra/v1/logs?${params}` });
             setItems(res.items || []);
             setTotal(res.total || 0);
             setPages(res.pages || 1);
@@ -46,7 +46,7 @@ export default function LogsTab({ showNotice }) {
         if (!window.confirm(t('logs.clear_confirm'))) return;
         setClearing(true);
         try {
-            await apiFetch({ path: '/ai-moderator/v1/logs/clear', method: 'DELETE' });
+            await apiFetch({ path: '/xcra/v1/logs/clear', method: 'DELETE' });
             showNotice(t('logs.cleared'), 'success');
             setPage(1);
             fetchLogs();
@@ -62,7 +62,7 @@ export default function LogsTab({ showNotice }) {
         setBatchLoading(true);
         try {
             const res = await apiFetch({
-                path: '/ai-moderator/v1/logs/batch',
+                path: '/xcra/v1/logs/batch',
                 method: 'DELETE',
                 data: { ids: selectedIds },
             });
@@ -107,8 +107,8 @@ export default function LogsTab({ showNotice }) {
     };
 
     return (
-        <div className="acm-logs-tab">
-            <div className="acm-queue-toolbar">
+        <div className="xcra-logs-tab">
+            <div className="xcra-queue-toolbar">
                 <SelectControl
                     value={actionFilter}
                     options={[
@@ -130,7 +130,7 @@ export default function LogsTab({ showNotice }) {
                     onChange={(val) => { setPerPage(Number(val)); setPage(1); }}
                     __nextHasNoMarginBottom
                 />
-                <span className="acm-queue-count">{total} {t('queue.records')}</span>
+                <span className="xcra-queue-count">{total} {t('queue.records')}</span>
                 <Button variant="tertiary" onClick={fetchLogs} disabled={loading}>
                     {t('queue.refresh')}
                 </Button>
@@ -139,7 +139,7 @@ export default function LogsTab({ showNotice }) {
                     isDestructive
                     onClick={handleClearAll}
                     disabled={clearing || total === 0}
-                    className="acm-clear-logs-btn"
+                    className="xcra-clear-logs-btn"
                 >
                     {clearing && <Spinner />}
                     {t('logs.clear_all')}
@@ -148,8 +148,8 @@ export default function LogsTab({ showNotice }) {
 
             {/* Batch action bar */}
             {selectedIds.length > 0 && (
-                <div className="acm-batch-bar">
-                    <span className="acm-batch-count">
+                <div className="xcra-batch-bar">
+                    <span className="xcra-batch-count">
                         {t('batch.selected').replace('%d', selectedIds.length)}
                     </span>
                     <Button
@@ -165,14 +165,14 @@ export default function LogsTab({ showNotice }) {
             )}
 
             {loading ? (
-                <div className="acm-loading"><Spinner /></div>
+                <div className="xcra-loading"><Spinner /></div>
             ) : items.length === 0 ? (
-                <div className="acm-empty">{t('logs.empty')}</div>
+                <div className="xcra-empty">{t('logs.empty')}</div>
             ) : (
-                <table className="acm-table widefat striped">
+                <table className="xcra-table widefat striped">
                     <thead>
                         <tr>
-                            <th className="acm-col-check">
+                            <th className="xcra-col-check">
                                 <input
                                     type="checkbox"
                                     checked={selectedIds.length === items.length && items.length > 0}
@@ -195,15 +195,15 @@ export default function LogsTab({ showNotice }) {
                             const usage = parseTokenUsage(item.token_usage);
                             return (
                                 <>
-                                    <tr key={item.id} className={`${isExpanded ? 'acm-row-expanded' : ''} ${selectedIds.includes(item.id) ? 'acm-row-selected' : ''}`}>
-                                        <td className="acm-col-check">
+                                    <tr key={item.id} className={`${isExpanded ? 'xcra-row-expanded' : ''} ${selectedIds.includes(item.id) ? 'xcra-row-selected' : ''}`}>
+                                        <td className="xcra-col-check">
                                             <input
                                                 type="checkbox"
                                                 checked={selectedIds.includes(item.id)}
                                                 onChange={() => toggleSelectItem(item.id)}
                                             />
                                         </td>
-                                        <td className="acm-comment-cell">
+                                        <td className="xcra-comment-cell">
                                             {item.comment_content
                                                 ? item.comment_content.substring(0, 60) + (item.comment_content.length > 60 ? '...' : '')
                                                 : <em>{t('queue.comment_deleted')}</em>
@@ -216,11 +216,11 @@ export default function LogsTab({ showNotice }) {
                                                 {ACTION_LABELS[item.action]?.text || item.action}
                                             </span>
                                         </td>
-                                        <td className="acm-reason-cell" title={item.reason || ''}>
+                                        <td className="xcra-reason-cell" title={item.reason || ''}>
                                             {item.reason ? item.reason.substring(0, 50) + (item.reason.length > 50 ? '...' : '') : '—'}
                                         </td>
                                         <td>{item.ai_model || '—'}</td>
-                                        <td className="acm-time-cell">{item.created_at || '—'}</td>
+                                        <td className="xcra-time-cell">{item.created_at || '—'}</td>
                                         <td>
                                             <Button variant="link" onClick={() => toggleExpand(item.id)}>
                                                 {isExpanded ? t('logs.collapse') : t('logs.detail')}
@@ -228,18 +228,18 @@ export default function LogsTab({ showNotice }) {
                                         </td>
                                     </tr>
                                     {isExpanded && (
-                                        <tr key={`${item.id}-detail`} className="acm-detail-row">
+                                        <tr key={`${item.id}-detail`} className="xcra-detail-row">
                                             <td colSpan={9}>
-                                                <div className="acm-detail-content">
-                                                    <div className="acm-detail-section">
+                                                <div className="xcra-detail-content">
+                                                    <div className="xcra-detail-section">
                                                         <strong>{t('logs.full_content')}:</strong>
                                                         <p>{item.comment_content || '—'}</p>
                                                     </div>
-                                                    <div className="acm-detail-section">
+                                                    <div className="xcra-detail-section">
                                                         <strong>{t('logs.full_reason')}:</strong>
                                                         <p>{item.reason || '—'}</p>
                                                     </div>
-                                                    <div className="acm-detail-row-meta">
+                                                    <div className="xcra-detail-row-meta">
                                                         <span><strong>{t('logs.provider')}:</strong> {item.ai_provider || '—'}</span>
                                                         <span><strong>{t('logs.col_model')}:</strong> {item.ai_model || '—'}</span>
                                                         {usage && (
@@ -261,7 +261,7 @@ export default function LogsTab({ showNotice }) {
             )}
 
             {pages > 1 && (
-                <div className="acm-pagination">
+                <div className="xcra-pagination">
                     <Button disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
                         ‹ {t('queue.prev_page')}
                     </Button>
@@ -269,7 +269,7 @@ export default function LogsTab({ showNotice }) {
                     <Button disabled={page >= pages} onClick={() => setPage(p => p + 1)}>
                         {t('queue.next_page')} ›
                     </Button>
-                    <span className="acm-page-jump">
+                    <span className="xcra-page-jump">
                         <input
                             type="number"
                             min="1"
@@ -278,9 +278,9 @@ export default function LogsTab({ showNotice }) {
                             onChange={(e) => setJumpPage(e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && handleJumpPage()}
                             placeholder={t('queue.goto_page')}
-                            className="acm-page-input"
+                            className="xcra-page-input"
                         />
-                        <Button variant="secondary" onClick={handleJumpPage} className="acm-goto-btn">
+                        <Button variant="secondary" onClick={handleJumpPage} className="xcra-goto-btn">
                             GO
                         </Button>
                     </span>

@@ -6,7 +6,7 @@
  */
 export default {
     // App
-    'app.title': 'CommentGuard',
+    'app.title': 'Xenon Comment Review Agent',
     'app.tabs.settings': 'Settings',
     'app.tabs.queue': 'Queue',
     'app.tabs.logs': 'Audit Log',

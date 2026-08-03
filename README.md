@@ -1,4 +1,4 @@
-# CommentGuard
+# Xenon Comment Review Agent
 
 [English](./docs/README_EN.md)
 
@@ -41,7 +41,7 @@ AI 分析：评论内容 + 文章上下文 + 作者信息
 
 1. 下载或克隆本仓库
 2. 运行 `npm install && npm run build` 编译前端资源
-3. 将 `commentguard` 文件夹上传到 `/wp-content/plugins/`
+3. 将 `xenon-comment-review-agent` 文件夹上传到 `/wp-content/plugins/`
 4. 在 WordPress **插件** 页面激活插件
 5. 前往 **评论 → AI 审核** 进行配置
 
@@ -54,8 +54,8 @@ AI 分析：评论内容 + 文章上下文 + 作者信息
 ## 🏗️ 项目结构
 
 ```
-commentguard/
-├── commentguard.php                # 插件入口
+xenon-comment-review-agent/
+├── xenon-comment-review-agent.php  # 插件入口
 ├── uninstall.php                   # 卸载清理（删除数据表、配置、定时任务）
 ├── includes/
 │   ├── class-admin.php                 # WP 后台集成
@@ -93,7 +93,7 @@ commentguard/
 
 ```javascript
 export default {
-    'app.title': 'CommentGuard',
+    'app.title': 'Xenon Comment Review Agent',
     'app.tabs.settings': '設定',
     // ... 翻译所有 key
 };
@@ -118,14 +118,19 @@ AI 回复语言会自动跟随界面语言切换。
 实现 `AIProviderInterface` 接口：
 
 ```php
-class MyProvider implements \flavor\flavor\AIProviderInterface {
+use Xenon\CommentReviewAgent\AIProviderInterface;
+
+class MyProvider implements AIProviderInterface {
     public function get_id(): string { return 'my-provider'; }
     public function get_name(): string { return 'My Provider'; }
-    public function chat(string $api_key, string $model, array $messages, array $tools, array $options = []): array {
+    public function get_models(): array {
+        // 返回 [['id' => ..., 'name' => ..., 'description' => ...], ...]
+    }
+    public function chat(string $api_key, string $model, array $messages, array $tools = [], array $options = []): array {
         // 调用你的 AI API 并返回标准化响应
     }
-    public function test_connection(string $api_key, array $options = []): array {
-        // 测试 API 连接
+    public function validate_api_key(string $api_key, array $options = []): array {
+        // 校验 API Key，返回 ['valid' => bool, 'error' => string|null]
     }
 }
 ```
@@ -133,8 +138,8 @@ class MyProvider implements \flavor\flavor\AIProviderInterface {
 通过钩子注册：
 
 ```php
-add_action('commentguard_register_providers', function($manager) {
-    $manager->register(new MyProvider());
+add_action('xcra_register_providers', function($manager) {
+    $manager->register_provider(new MyProvider());
 });
 ```
 
@@ -144,16 +149,16 @@ add_action('commentguard_register_providers', function($manager) {
 
 | 方法 | 端点 | 说明 |
 |------|------|------|
-| `GET` | `/ai-moderator/v1/settings` | 获取设置 |
-| `POST` | `/ai-moderator/v1/settings` | 保存设置 |
-| `GET` | `/ai-moderator/v1/queue` | 队列列表 |
-| `POST` | `/ai-moderator/v1/queue/retry/{id}` | 重试失败项 |
-| `DELETE` | `/ai-moderator/v1/queue/delete/{id}` | 删除队列项 |
-| `POST` | `/ai-moderator/v1/process` | 手动触发队列处理 |
-| `GET` | `/ai-moderator/v1/logs` | 审核日志列表 |
-| `DELETE` | `/ai-moderator/v1/logs/clear` | 清除全部日志 |
-| `GET` | `/ai-moderator/v1/stats` | 统计数据 |
-| `POST` | `/ai-moderator/v1/test` | 测试 AI 连接 |
+| `GET` | `/xcra/v1/settings` | 获取设置 |
+| `POST` | `/xcra/v1/settings` | 保存设置 |
+| `GET` | `/xcra/v1/queue` | 队列列表 |
+| `POST` | `/xcra/v1/queue/retry/{id}` | 重试失败项 |
+| `DELETE` | `/xcra/v1/queue/delete/{id}` | 删除队列项 |
+| `POST` | `/xcra/v1/process` | 手动触发队列处理 |
+| `GET` | `/xcra/v1/logs` | 审核日志列表 |
+| `DELETE` | `/xcra/v1/logs/clear` | 清除全部日志 |
+| `GET` | `/xcra/v1/stats` | 统计数据 |
+| `POST` | `/xcra/v1/test` | 测试 AI 连接 |
 
 ## 🛠️ 开发
 

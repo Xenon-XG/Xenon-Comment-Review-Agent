@@ -6,7 +6,7 @@
  * and add them to the moderation queue.
  */
 
-namespace Xenon\CommentGuard;
+namespace Xenon\CommentReviewAgent;
 
 defined('ABSPATH') || exit;
 
@@ -47,7 +47,7 @@ class CommentHooks
      */
     public function on_comment_post(int $comment_id, $comment_approved, array $commentdata): void
     {
-        $settings = get_option('commentguard_settings', []);
+        $settings = get_option('xcra_settings', []);
         $enabled = $settings['enabled'] ?? false;
 
         if (!$enabled) {
@@ -92,7 +92,7 @@ class CommentHooks
         foreach ($columns as $key => $value) {
             $new_columns[$key] = $value;
             if ($key === 'comment') {
-                $new_columns['ai_moderation'] = __('AI 审核', 'commentguard');
+                $new_columns['ai_moderation'] = __('AI 审核', 'xenon-comment-review-agent');
             }
         }
         return $new_columns;
@@ -107,11 +107,11 @@ class CommentHooks
             return;
         }
 
-        $result = get_comment_meta($comment_id, '_ai_moderation_result', true);
-        $reason = get_comment_meta($comment_id, '_ai_moderation_reason', true);
+        $result = get_comment_meta($comment_id, '_xcra_result', true);
+        $reason = get_comment_meta($comment_id, '_xcra_reason', true);
 
         if ($result === 'queued') {
-            echo wp_kses_post('<span style="color:#996800">⏳ ' . esc_html__('队列中', 'commentguard') . '</span>');
+            echo wp_kses_post('<span style="color:#996800">⏳ ' . esc_html__('队列中', 'xenon-comment-review-agent') . '</span>');
             return;
         }
 
@@ -121,9 +121,9 @@ class CommentHooks
         }
 
         $labels = [
-            'approved' => '<span style="color:#46b450" title="' . esc_attr($reason) . '">✅ ' . esc_html__('通过', 'commentguard') . '</span>',
-            'rejected' => '<span style="color:#dc3232" title="' . esc_attr($reason) . '">🚫 ' . esc_html__('拒绝', 'commentguard') . '</span>',
-            'flagged' => '<span style="color:#996800" title="' . esc_attr($reason) . '">⚠️ ' . esc_html__('需复审', 'commentguard') . '</span>',
+            'approved' => '<span style="color:#46b450" title="' . esc_attr($reason) . '">✅ ' . esc_html__('通过', 'xenon-comment-review-agent') . '</span>',
+            'rejected' => '<span style="color:#dc3232" title="' . esc_attr($reason) . '">🚫 ' . esc_html__('拒绝', 'xenon-comment-review-agent') . '</span>',
+            'flagged' => '<span style="color:#996800" title="' . esc_attr($reason) . '">⚠️ ' . esc_html__('需复审', 'xenon-comment-review-agent') . '</span>',
         ];
 
         echo wp_kses_post($labels[$result] ?? '—');
@@ -134,20 +134,20 @@ class CommentHooks
      */
     public function add_row_actions(array $actions, \WP_Comment $comment): array
     {
-        $settings = get_option('commentguard_settings', []);
+        $settings = get_option('xcra_settings', []);
         if (empty($settings['enabled'])) {
             return $actions;
         }
 
         $url = wp_nonce_url(
-            admin_url('comment.php?action=ai_remoderate&c=' . $comment->comment_ID),
-            'ai_remoderate_' . $comment->comment_ID
+            admin_url('comment.php?action=xcra_remoderate&c=' . $comment->comment_ID),
+            'xcra_remoderate_' . $comment->comment_ID
         );
 
-        $actions['ai_remoderate'] = sprintf(
+        $actions['xcra_remoderate'] = sprintf(
             '<a href="%s">%s</a>',
             esc_url($url),
-            esc_html__('AI 重新审核', 'commentguard')
+            esc_html__('AI 重新审核', 'xenon-comment-review-agent')
         );
 
         return $actions;
@@ -158,7 +158,7 @@ class CommentHooks
      */
     public function handle_remoderate_action(): void
     {
-        if (!isset($_GET['action']) || $_GET['action'] !== 'ai_remoderate') {
+        if (!isset($_GET['action']) || $_GET['action'] !== 'xcra_remoderate') {
             return;
         }
 
@@ -167,23 +167,23 @@ class CommentHooks
             return;
         }
 
-        check_admin_referer('ai_remoderate_' . $comment_id);
+        check_admin_referer('xcra_remoderate_' . $comment_id);
 
         if (!current_user_can('moderate_comments')) {
-            wp_die(esc_html__('You do not have permission to do this.', 'commentguard'));
+            wp_die(esc_html__('You do not have permission to do this.', 'xenon-comment-review-agent'));
         }
 
         // Set comment back to pending
         wp_set_comment_status($comment_id, 'hold');
 
         // Clear old meta
-        delete_comment_meta($comment_id, '_ai_moderation_result');
-        delete_comment_meta($comment_id, '_ai_moderation_reason');
+        delete_comment_meta($comment_id, '_xcra_result');
+        delete_comment_meta($comment_id, '_xcra_reason');
 
         // Re-queue
         ModerationQueue::get_instance()->enqueue($comment_id);
 
-        wp_safe_redirect(admin_url('edit-comments.php?ai_remoderated=1'));
+        wp_safe_redirect(admin_url('edit-comments.php?xcra_remoderated=1'));
         exit;
     }
 }

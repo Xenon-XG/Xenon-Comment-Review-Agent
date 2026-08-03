@@ -6,7 +6,7 @@
  * with function calling (tool use) support.
  */
 
-namespace Xenon\CommentGuard;
+namespace Xenon\CommentReviewAgent;
 
 defined('ABSPATH') || exit;
 
@@ -78,7 +78,7 @@ class OpenAIProvider implements AIProviderInterface
         $body = json_decode(wp_remote_retrieve_body($response), true);
 
         if ($status_code !== 200) {
-            $error_msg = $body['error']['message'] ?? __('Unknown API error', 'commentguard');
+            $error_msg = $body['error']['message'] ?? __('Unknown API error', 'xenon-comment-review-agent');
             return [
                 'success' => false,
                 'error' => sprintf('[%d] %s', $status_code, $error_msg),
@@ -92,7 +92,7 @@ class OpenAIProvider implements AIProviderInterface
         if (!$choice) {
             return [
                 'success' => false,
-                'error' => __('No response from AI model', 'commentguard'),
+                'error' => __('No response from AI model', 'xenon-comment-review-agent'),
                 'tool_calls' => null,
                 'content' => null,
                 'usage' => null,
@@ -147,7 +147,7 @@ class OpenAIProvider implements AIProviderInterface
         }
 
         $body = json_decode(wp_remote_retrieve_body($response), true);
-        $error = $body['error']['message'] ?? __('Invalid API key', 'commentguard');
+        $error = $body['error']['message'] ?? __('Invalid API key', 'xenon-comment-review-agent');
         return ['valid' => false, 'error' => $error];
     }
 

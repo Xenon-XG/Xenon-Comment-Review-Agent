@@ -1,4 +1,4 @@
-=== CommentGuard ===
+=== Xenon Comment Review Agent ===
 Contributors: xenon2233
 Tags: comments, moderation, ai, spam, openai
 Requires at least: 6.0
@@ -12,7 +12,7 @@ AI-powered comment moderation using Agent mode. Automatically approve, reject, o
 
 == Description ==
 
-CommentGuard uses AI Agent technology to automatically review and moderate comments on your WordPress site. The AI analyzes each comment in context and autonomously decides whether to approve, reject, or flag it for human review.
+Xenon Comment Review Agent uses AI Agent technology to automatically review and moderate comments on your WordPress site. The AI analyzes each comment in context and autonomously decides whether to approve, reject, or flag it for human review.
 
 **Key Features:**
 
@@ -42,7 +42,7 @@ CommentGuard uses AI Agent technology to automatically review and moderate comme
 
 == Installation ==
 
-1. Upload the `commentguard` folder to the `/wp-content/plugins/` directory
+1. Upload the `xenon-comment-review-agent` folder to the `/wp-content/plugins/` directory
 2. Activate the plugin through the 'Plugins' menu in WordPress
 3. Go to **Comments → AI Moderation** to configure your AI provider and API key
 4. Go to **Settings → Discussion** and enable "Comment must be manually approved"
@@ -112,7 +112,7 @@ This plugin sends comment data to the OpenAI API (or a compatible API endpoint c
 == Development ==
 
 The source code for the compiled JavaScript files in the `build/` directory can be found in the `src/` directory of this plugin, or on GitHub:
-https://github.com/Xenon-XG/CommentGuard-WordPress
+https://github.com/Xenon-XG/Xenon-Comment-Review-Agent
 
 To build from source:
 
@@ -125,8 +125,8 @@ To build from source:
 * Fix Contributors username to match WordPress.org profile
 * Add External Services section declaring OpenAI API usage
 * Add Development section with source code link and build instructions
-* Rename JS global variable to use plugin-specific prefix (commentguardData)
-* Rename WP-Cron schedule to use plugin-specific prefix (commentguard_every_)
+* Rename JS global variable to use plugin-specific prefix (xcraData)
+* Rename WP-Cron schedule to use plugin-specific prefix (xcra_every_)
 
 = 1.0.0 =
 * Initial release
@@ -143,4 +143,4 @@ To build from source:
 == Upgrade Notice ==
 
 = 1.0.0 =
-Initial release of CommentGuard.
+Initial release of Xenon Comment Review Agent.

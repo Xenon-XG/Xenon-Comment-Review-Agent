@@ -5,7 +5,7 @@
  * Provides REST API endpoints for the React SPA settings page.
  */
 
-namespace Xenon\CommentGuard;
+namespace Xenon\CommentReviewAgent;
 
 defined('ABSPATH') || exit;
 
@@ -39,7 +39,7 @@ class RestAPI
      */
     public function register_routes(): void
     {
-        $namespace = COMMENTGUARD_REST_NAMESPACE;
+        $namespace = XCRA_REST_NAMESPACE;
 
         // Settings
         register_rest_route($namespace, '/settings', [
@@ -129,7 +129,7 @@ class RestAPI
      */
     public function get_settings(): \WP_REST_Response
     {
-        $settings = get_option('commentguard_settings', []);
+        $settings = get_option('xcra_settings', []);
         
         $defaults = [
             'enabled' => false,
@@ -168,7 +168,7 @@ class RestAPI
     public function save_settings(\WP_REST_Request $request): \WP_REST_Response
     {
         $params = $request->get_json_params();
-        $current = get_option('commentguard_settings', []);
+        $current = get_option('xcra_settings', []);
 
         $allowed_keys = [
             'enabled', 'ai_provider', 'ai_model', 'api_key',
@@ -191,13 +191,13 @@ class RestAPI
             // Key not sent (masked on frontend), keep existing
         }
 
-        update_option('commentguard_settings', $current);
+        update_option('xcra_settings', $current);
 
         // Update moderation notice transient
         if ($current['enabled'] && get_option('comment_moderation') !== '1') {
-            set_transient('commentguard_needs_moderation', true, 0);
+            set_transient('xcra_needs_moderation', true, 0);
         } else {
-            delete_transient('commentguard_needs_moderation');
+            delete_transient('xcra_needs_moderation');
         }
 
         // Build frontend-safe settings (mask API key)
@@ -214,7 +214,7 @@ class RestAPI
 
         return new \WP_REST_Response([
             'success' => true,
-            'message' => __('设置已保存', 'commentguard'),
+            'message' => __('设置已保存', 'xenon-comment-review-agent'),
             'settings' => $frontend,
         ], 200);
     }
@@ -277,7 +277,7 @@ class RestAPI
 
         return new \WP_REST_Response([
             'success' => $success,
-            'message' => $success ? __('已加入重试队列', 'commentguard') : __('操作失败', 'commentguard'),
+            'message' => $success ? __('已加入重试队列', 'xenon-comment-review-agent') : __('操作失败', 'xenon-comment-review-agent'),
         ], $success ? 200 : 400);
     }
 
@@ -307,7 +307,7 @@ class RestAPI
         if (empty($ids) || !in_array($action, ['delete', 'retry'], true)) {
             return new \WP_REST_Response([
                 'success' => false,
-                'message' => __('参数无效', 'commentguard'),
+                'message' => __('参数无效', 'xenon-comment-review-agent'),
             ], 400);
         }
 
@@ -329,7 +329,7 @@ class RestAPI
         return new \WP_REST_Response([
             'success' => $success_count > 0,
             /* translators: %d: number of successfully processed items */
-            'message' => sprintf(__('成功处理 %d 条记录', 'commentguard'), $success_count),
+            'message' => sprintf(__('成功处理 %d 条记录', 'xenon-comment-review-agent'), $success_count),
             'count' => $success_count,
         ], 200);
     }
@@ -345,7 +345,7 @@ class RestAPI
         if (empty($ids)) {
             return new \WP_REST_Response([
                 'success' => false,
-                'message' => __('参数无效', 'commentguard'),
+                'message' => __('参数无效', 'xenon-comment-review-agent'),
             ], 400);
         }
 
@@ -355,7 +355,7 @@ class RestAPI
         return new \WP_REST_Response([
             'success' => $deleted > 0,
             /* translators: %d: number of deleted log entries */
-            'message' => sprintf(__('成功删除 %d 条日志', 'commentguard'), $deleted),
+            'message' => sprintf(__('成功删除 %d 条日志', 'xenon-comment-review-agent'), $deleted),
             'count' => $deleted,
         ], 200);
     }
@@ -396,14 +396,14 @@ class RestAPI
 
         // If no key provided, use saved key
         if (empty($api_key)) {
-            $settings = get_option('commentguard_settings', []);
+            $settings = get_option('xcra_settings', []);
             $api_key = $settings['api_key'] ?? '';
         }
 
         if (empty($api_key)) {
             return new \WP_REST_Response([
                 'success' => false,
-                'message' => __('请提供 API Key', 'commentguard'),
+                'message' => __('请提供 API Key', 'xenon-comment-review-agent'),
             ], 400);
         }
 
@@ -413,7 +413,7 @@ class RestAPI
         if (!$provider) {
             return new \WP_REST_Response([
                 'success' => false,
-                'message' => __('未知的 AI 提供商', 'commentguard'),
+                'message' => __('未知的 AI 提供商', 'xenon-comment-review-agent'),
             ], 400);
         }
 
@@ -427,9 +427,9 @@ class RestAPI
         return new \WP_REST_Response([
             'success' => $result['valid'],
             'message' => $result['valid']
-                ? __('API 连接测试成功！', 'commentguard')
+                ? __('API 连接测试成功！', 'xenon-comment-review-agent')
                 /* translators: %s: error message from API */
-                : sprintf(__('连接失败: %s', 'commentguard'), $result['error']),
+                : sprintf(__('连接失败: %s', 'xenon-comment-review-agent'), $result['error']),
         ], $result['valid'] ? 200 : 400);
     }
 
@@ -446,7 +446,7 @@ class RestAPI
 
         return new \WP_REST_Response([
             'success' => true,
-            'message' => __('队列处理已触发', 'commentguard'),
+            'message' => __('队列处理已触发', 'xenon-comment-review-agent'),
             'stats' => $stats,
         ], 200);
     }
@@ -462,7 +462,7 @@ class RestAPI
         return new \WP_REST_Response([
             'success' => true,
             'deleted' => $deleted,
-            'message' => __('日志已清除', 'commentguard'),
+            'message' => __('日志已清除', 'xenon-comment-review-agent'),
         ], 200);
     }
 }

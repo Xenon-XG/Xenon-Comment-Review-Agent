@@ -6,13 +6,23 @@
  * Comments enter the queue when submitted and are processed asynchronously.
  */
 
-namespace Xenon\CommentGuard;
+namespace Xenon\CommentReviewAgent;
 
 defined('ABSPATH') || exit;
 
 class ModerationQueue
 {
     private static $instance = null;
+
+    /**
+     * How long an item may stay in 'processing' before it is considered abandoned.
+     * The AI request itself is capped at 120s, so anything past this window means
+     * the worker died (PHP timeout, fatal error, killed cron).
+     */
+    const STALE_PROCESSING_MINUTES = 10;
+
+    /** Number of candidates to try claiming before giving up in one dequeue() call. */
+    const CLAIM_ATTEMPTS = 5;
 
     public static function get_instance(): self
     {
@@ -30,7 +40,7 @@ class ModerationQueue
     public static function get_table_name(): string
     {
         global $wpdb;
-        return $wpdb->prefix . 'ai_comment_queue';
+        return $wpdb->prefix . 'xcra_queue';
     }
 
     /**
@@ -62,7 +72,7 @@ class ModerationQueue
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         dbDelta($sql);
 
-        update_option('commentguard_db_version', COMMENTGUARD_DB_VERSION);
+        update_option('xcra_db_version', XCRA_DB_VERSION);
     }
 
     /**
@@ -98,7 +108,7 @@ class ModerationQueue
         );
 
         if ($inserted) {
-            update_comment_meta($comment_id, '_ai_moderation_result', 'queued');
+            update_comment_meta($comment_id, '_xcra_result', 'queued');
             return (int) $wpdb->insert_id;
         }
 
@@ -106,35 +116,116 @@ class ModerationQueue
     }
 
     /**
-     * Get the next pending item from the queue
+     * Claim the next pending item from the queue.
+     *
+     * The claim is done with an optimistic lock: we read a candidate, then update it
+     * only if it is still 'pending'. If a concurrent worker (another cron run, or a
+     * manual /process trigger) got there first the update affects 0 rows and we move
+     * on to the next candidate. Without this, the same comment could be moderated
+     * twice — double API cost and duplicate audit log entries.
+     *
+     * @return object|null The claimed item, with `attempts` already reflecting this run.
      */
     public function dequeue(): ?object
     {
         global $wpdb;
         $table = esc_sql(self::get_table_name());
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        $item = $wpdb->get_row(
+        for ($i = 0; $i < self::CLAIM_ATTEMPTS; $i++) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $item = $wpdb->get_row(
+                $wpdb->prepare(
+                    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                    "SELECT * FROM `{$table}` WHERE status = %s ORDER BY created_at ASC LIMIT 1",
+                    'pending'
+                )
+            );
+
+            if (!$item) {
+                return null;
+            }
+
+            $attempts = ((int) $item->attempts) + 1;
+
+            // Claim it — only succeeds if nobody else changed the status meanwhile.
+            // processed_at doubles as the claim timestamp so requeue_stale() can
+            // detect workers that died mid-flight.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $claimed = $wpdb->update(
+                self::get_table_name(),
+                [
+                    'status' => 'processing',
+                    'attempts' => $attempts,
+                    'processed_at' => current_time('mysql'),
+                ],
+                ['id' => $item->id, 'status' => 'pending'],
+                ['%s', '%d', '%s'],
+                ['%d', '%s']
+            );
+
+            if ($claimed) {
+                $item->status = 'processing';
+                $item->attempts = $attempts;
+                return $item;
+            }
+            // Lost the race — try the next candidate.
+        }
+
+        return null;
+    }
+
+    /**
+     * Return abandoned 'processing' items to the pending state.
+     *
+     * dequeue() only picks up 'pending' rows, so an item whose worker died would
+     * otherwise stay in 'processing' forever and the comment would never leave
+     * the hold queue. Items that already exhausted their retries are marked as
+     * errors instead of looping indefinitely.
+     *
+     * @param int $max_attempts Attempts after which a stale item becomes an error.
+     * @return int Number of rows reset or errored.
+     */
+    public function requeue_stale(int $max_attempts = 3): int
+    {
+        global $wpdb;
+
+        $table = esc_sql(self::get_table_name());
+        $cutoff = gmdate('Y-m-d H:i:s', strtotime(current_time('mysql')) - (self::STALE_PROCESSING_MINUTES * MINUTE_IN_SECONDS));
+
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+        // Rows claimed before the plugin tracked claim times have a NULL processed_at;
+        // fall back to created_at so pre-upgrade leftovers are recovered too.
+        $errored = (int) $wpdb->query(
             $wpdb->prepare(
-                // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-                "SELECT * FROM `{$table}` WHERE status = %s ORDER BY created_at ASC LIMIT 1",
-                'pending'
+                "UPDATE `{$table}`
+                 SET status = 'error', reason = %s
+                 WHERE status = 'processing'
+                   AND attempts >= %d
+                   AND COALESCE(processed_at, created_at) < %s",
+                __('Processing timed out', 'xenon-comment-review-agent'),
+                $max_attempts,
+                $cutoff
             )
         );
 
-        if ($item) {
-            // Mark as processing
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-            $wpdb->update(
-                self::get_table_name(),
-                ['status' => 'processing', 'attempts' => $item->attempts + 1],
-                ['id' => $item->id],
-                ['%s', '%d'],
-                ['%d']
-            );
-        }
+        $requeued = (int) $wpdb->query(
+            $wpdb->prepare(
+                "UPDATE `{$table}`
+                 SET status = 'pending'
+                 WHERE status = 'processing'
+                   AND attempts < %d
+                   AND COALESCE(processed_at, created_at) < %s",
+                $max_attempts,
+                $cutoff
+            )
+        );
 
-        return $item;
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+        return $errored + $requeued;
     }
 
     /**

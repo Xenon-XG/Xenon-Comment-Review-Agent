@@ -1,7 +1,7 @@
 {
-    "name": "ai-comment-moderator",
+    "name": "xenon-comment-review-agent",
     "version": "1.1.3",
-    "description": "CommentGuard — AI-powered comment moderation for WordPress",
+    "description": "Xenon Comment Review Agent — AI-powered comment moderation for WordPress",
     "scripts": {
         "build": "wp-scripts build",
         "start": "wp-scripts start",

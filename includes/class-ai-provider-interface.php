@@ -6,7 +6,7 @@
  * This ensures a consistent API across OpenAI, Gemini, DeepSeek, etc.
  */
 
-namespace Xenon\CommentGuard;
+namespace Xenon\CommentReviewAgent;
 
 defined('ABSPATH') || exit;
 

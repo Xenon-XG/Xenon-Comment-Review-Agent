@@ -6,7 +6,7 @@
  * Uses function calling (tool use) to execute approve/reject/flag actions.
  */
 
-namespace Xenon\CommentGuard;
+namespace Xenon\CommentReviewAgent;
 
 defined('ABSPATH') || exit;
 
@@ -164,13 +164,13 @@ class ModerationAgent
             return [
                 'success' => false,
                 'action' => 'flag',
-                'reason' => __('No AI provider configured', 'commentguard'),
+                'reason' => __('No AI provider configured', 'xenon-comment-review-agent'),
                 'usage' => null,
-                'error' => __('No AI provider configured', 'commentguard'),
+                'error' => __('No AI provider configured', 'xenon-comment-review-agent'),
             ];
         }
 
-        $settings = get_option('commentguard_settings', []);
+        $settings = get_option('xcra_settings', []);
         $api_key = $settings['api_key'] ?? '';
         $model = $settings['ai_model'] ?? '';
         $base_url = $settings['api_base_url'] ?? '';
@@ -179,14 +179,19 @@ class ModerationAgent
             return [
                 'success' => false,
                 'action' => 'flag',
-                'reason' => __('API key not configured', 'commentguard'),
+                'reason' => __('API key not configured', 'xenon-comment-review-agent'),
                 'usage' => null,
-                'error' => __('API key not configured', 'commentguard'),
+                'error' => __('API key not configured', 'xenon-comment-review-agent'),
             ];
         }
 
         // Build messages
-        $system_prompt = $settings['system_prompt'] ?? $this->get_default_system_prompt();
+        // An empty string means "use the built-in prompt" (the settings UI stores ''
+        // when the user clicks "restore default"), so ?? is not enough here.
+        $system_prompt = $settings['system_prompt'] ?? '';
+        if (trim($system_prompt) === '') {
+            $system_prompt = $this->get_default_system_prompt();
+        }
 
         // Append language instruction based on UI language setting
         $lang_name = $settings['ui_language_name'] ?? 'English';
@@ -208,7 +213,7 @@ class ModerationAgent
             return [
                 'success' => false,
                 'action' => 'flag',
-                'reason' => __('AI request failed', 'commentguard'),
+                'reason' => __('AI request failed', 'xenon-comment-review-agent'),
                 'usage' => $response['usage'],
                 'error' => $response['error'],
             ];
@@ -220,7 +225,7 @@ class ModerationAgent
             return [
                 'success' => true,
                 'action' => 'flag',
-                'reason' => $response['content'] ?? __('AI did not return a decision', 'commentguard'),
+                'reason' => $response['content'] ?? __('AI did not return a decision', 'xenon-comment-review-agent'),
                 'usage' => $response['usage'],
                 'error' => null,
             ];
@@ -234,7 +239,7 @@ class ModerationAgent
         ];
 
         $action = $action_map[$tool_call['name']] ?? 'flag';
-        $reason = $tool_call['arguments']['reason'] ?? __('No reason provided', 'commentguard');
+        $reason = $tool_call['arguments']['reason'] ?? __('No reason provided', 'xenon-comment-review-agent');
 
         return [
             'success' => true,

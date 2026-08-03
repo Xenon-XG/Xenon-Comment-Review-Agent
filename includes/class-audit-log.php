@@ -6,7 +6,7 @@
  * Can be enabled/disabled via settings.
  */
 
-namespace Xenon\CommentGuard;
+namespace Xenon\CommentReviewAgent;
 
 defined('ABSPATH') || exit;
 
@@ -30,7 +30,7 @@ class AuditLog
     public static function get_table_name(): string
     {
         global $wpdb;
-        return $wpdb->prefix . 'ai_comment_audit_log';
+        return $wpdb->prefix . 'xcra_audit_log';
     }
 
     /**
