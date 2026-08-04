@@ -28,21 +28,32 @@ jobs:
       - name: Build frontend assets
         run: npm run build
 
-      - name: Create plugin zip
+      # Staging and the finished zip are kept in separate directories: the artifact
+      # upload takes the staging folder and the release takes the zip, so neither step
+      # can pick up the other's output.
+      - name: Stage plugin files
         run: |
           mkdir -p dist
           rsync -av --exclude-from='.distignore' ./ dist/xenon-comment-review-agent/
-          cd dist
-          zip -r xenon-comment-review-agent.zip xenon-comment-review-agent/
 
+      - name: Create plugin zip
+        run: |
+          mkdir -p release
+          cd dist && zip -r ../release/xenon-comment-review-agent.zip xenon-comment-review-agent/
+
+      # Uploads the staged folder, not the zip. actions/upload-artifact always zips what
+      # it is given, so handing it a .zip produces a zip nested inside a zip. Pointing at
+      # dist/ makes that mandatory wrapping the only compression, and the plugin folder
+      # still sits at the root of the downloaded archive.
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: xenon-comment-review-agent
-          path: dist/xenon-comment-review-agent.zip
+          path: dist/
 
+      # The release asset is the real distribution zip — this is the file to submit.
       - name: Upload to Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/xenon-comment-review-agent.zip
+          files: release/xenon-comment-review-agent.zip
