@@ -93,6 +93,7 @@ class ModerationQueue
         );
 
         if ($existing) {
+            self::request_immediate_run();
             return (int) $existing;
         }
 
@@ -109,10 +110,32 @@ class ModerationQueue
 
         if ($inserted) {
             update_comment_meta($comment_id, '_xcra_result', 'queued');
+            self::request_immediate_run();
             return (int) $wpdb->insert_id;
         }
 
         return null;
+    }
+
+    /**
+     * Ask for the queue to be processed as soon as the site is next hit.
+     *
+     * WP-Cron has no scheduler of its own: a due event only runs when some page load
+     * notices it and fires a loopback request. Without this, a comment waited for the
+     * recurring sweep — up to the configured interval, and longer on a quiet site where
+     * nothing triggers cron at all. Scheduling a one-off here means the redirect that
+     * follows the visitor's own comment submission is usually the page load that runs it,
+     * so moderation happens within seconds while the recurring sweep drops to a safety net.
+     *
+     * A distinct hook from the recurring one on purpose: wp_schedule_single_event()
+     * refuses to schedule when the same hook already has an event within ten minutes, and
+     * the recurring sweep would always be inside that window.
+     */
+    public static function request_immediate_run(): void
+    {
+        if (!wp_next_scheduled('xcra_process_queue_now')) {
+            wp_schedule_single_event(time(), 'xcra_process_queue_now');
+        }
     }
 
     /**
@@ -260,8 +283,12 @@ class ModerationQueue
         $comments = esc_sql($wpdb->comments);
         $posts = esc_sql($wpdb->posts);
 
-        $offset = absint(($args['page'] - 1) * $args['per_page']);
-        $per_page = absint($args['per_page']);
+        // Clamp before any arithmetic. absint() of a fractional value such as 0.5 is 0,
+        // which would make the pages division below a fatal DivisionByZeroError on PHP 8,
+        // and a non-numeric string would fault on the subtraction itself.
+        $per_page = max(1, min(100, absint($args['per_page'])));
+        $page = max(1, absint($args['page']));
+        $offset = ($page - 1) * $per_page;
         $allowed_orderby = ['created_at', 'processed_at', 'status'];
         $orderby = in_array($args['orderby'], $allowed_orderby, true) ? $args['orderby'] : 'created_at';
         $order = strtoupper($args['order']) === 'ASC' ? 'ASC' : 'DESC';
@@ -399,7 +426,7 @@ class ModerationQueue
         $result = (int) $wpdb->query(
             $wpdb->prepare(
                 "DELETE FROM `{$table}` WHERE status IN ('completed', 'error') AND created_at < %s",
-                gmdate('Y-m-d H:i:s', time() - ($days * DAY_IN_SECONDS))
+                gmdate('Y-m-d H:i:s', strtotime(current_time('mysql')) - ($days * DAY_IN_SECONDS))
             )
         );
         // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

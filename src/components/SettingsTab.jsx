@@ -7,7 +7,7 @@ import {
 import apiFetch from '@wordpress/api-fetch';
 import { useLang } from '../i18n';
 
-export default function SettingsTab({ initialSettings, providers, defaultSystemPrompt, showNotice }) {
+export default function SettingsTab({ initialSettings, onSaved, providers, defaultSystemPrompt, showNotice }) {
     const { t } = useLang();
     const [settings, setSettings] = useState(initialSettings || {});
     const [saving, setSaving] = useState(false);
@@ -37,12 +37,13 @@ export default function SettingsTab({ initialSettings, providers, defaultSystemP
             });
             showNotice(t('settings.saved'), 'success');
 
-            // Update local state and global source with server-returned settings
+            // Adopt what the server actually stored, and lift it to the parent so a tab
+            // switch remounts this component with the saved values rather than the ones
+            // the page was loaded with.
             if (result.settings) {
                 setSettings(result.settings);
-                // Sync to global so tab switches get fresh data
-                if (window.xcraData) {
-                    window.xcraData.settings = result.settings;
+                if (typeof onSaved === 'function') {
+                    onSaved(result.settings);
                 }
             }
             setNewApiKey('');

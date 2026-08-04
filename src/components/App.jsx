@@ -7,10 +7,16 @@ import StatsTab from './StatsTab';
 import AboutTab from './AboutTab';
 import { LangProvider, useLang } from '../i18n';
 
-const { settings: initialSettings, providers, defaultSystemPrompt, wpModerationEnabled, discussionSettingsUrl, version } = window.xcraData || {};
+const { settings: bootSettings, providers, defaultSystemPrompt, wpModerationEnabled, discussionSettingsUrl, version } = window.xcraData || {};
 
 function AppInner() {
     const [globalNotice, setGlobalNotice] = useState(null);
+    // Held here rather than read from module scope inside SettingsTab: TabPanel unmounts
+    // the inactive tab, so SettingsTab is remounted on every tab switch and would
+    // otherwise re-seed itself from the page-load snapshot. Switching away and back after
+    // a save then showed stale values, and the next save wrote those stale values over
+    // what had just been stored.
+    const [settings, setSettings] = useState(() => bootSettings || {});
     const { lang, changeLang, langOptions, t } = useLang();
 
     const showNotice = useCallback((message, type = 'success') => {
@@ -72,7 +78,8 @@ function AppInner() {
                         case 'settings':
                             return (
                                 <SettingsTab
-                                    initialSettings={initialSettings}
+                                    initialSettings={settings}
+                                    onSaved={setSettings}
                                     providers={providers}
                                     defaultSystemPrompt={defaultSystemPrompt}
                                     showNotice={showNotice}

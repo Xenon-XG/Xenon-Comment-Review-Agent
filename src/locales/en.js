@@ -45,8 +45,8 @@ export default {
     'settings.enable_audit_log_help': 'Record details of each AI review, including reasons and token usage. Note: comments matching an injection pattern are logged whether or not this is on.',
     'settings.cleanup_days': 'Log Retention Days',
     'settings.cleanup_days_help': 'Queue records and audit logs older than this will be auto-cleaned',
-    'settings.cron_interval': 'Queue Trigger Interval (minutes)',
-    'settings.cron_interval_help': 'Set the interval for WP-Cron to auto-process the queue. Save and refresh to take effect.',
+    'settings.cron_interval': 'Fallback sweep interval (minutes)',
+    'settings.cron_interval_help': 'A new comment schedules its own review immediately and is usually handled within seconds. This interval is the fallback sweep that catches anything the immediate run missed, so it rarely needs lowering. Save and refresh to take effect.',
 
     // Settings — Prompt injection
     'settings.injection_title': 'Prompt Injection Protection',

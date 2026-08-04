@@ -142,7 +142,7 @@ class RestAPI
             'auto_queue_approved' => false,
             'audit_log_enabled' => false,
             'cleanup_days' => 30,
-            'cron_interval' => 1,
+            'cron_interval' => 5,
             'injection_block' => true,
             'injection_patterns' => '',
             'ui_language' => 'en',
@@ -217,7 +217,7 @@ class RestAPI
 
         return new \WP_REST_Response([
             'success' => true,
-            'message' => __('设置已保存', 'xenon-comment-review-agent'),
+            'message' => __('Settings saved', 'xenon-comment-review-agent'),
             'settings' => $frontend,
         ], 200);
     }
@@ -236,9 +236,16 @@ class RestAPI
                 return (bool) $value;
 
             case 'injection_patterns':
-                // Plain-text needles, one per line. sanitize_textarea_field keeps the
-                // line breaks the parser relies on while stripping control characters.
-                return sanitize_textarea_field($value);
+                // Deliberately NOT sanitize_textarea_field(): it calls wp_strip_all_tags()
+                // as soon as the value contains "<", which would silently delete exactly
+                // the entries this field exists to hold — a site owner adding
+                // "<|im_start|>" or "<system>" as a needle would watch the line vanish on
+                // save with no error. These strings are never rendered as HTML; they are
+                // compared against comment text with preg_quote(). So only control
+                // characters are removed, and line structure is preserved.
+                $value = is_string($value) ? $value : '';
+                $value = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $value);
+                return (string) $value;
 
             case 'cleanup_days':
                 return max(1, min(365, absint($value)));
@@ -286,7 +293,7 @@ class RestAPI
 
         return new \WP_REST_Response([
             'success' => $success,
-            'message' => $success ? __('已加入重试队列', 'xenon-comment-review-agent') : __('操作失败', 'xenon-comment-review-agent'),
+            'message' => $success ? __('Queued for retry', 'xenon-comment-review-agent') : __('Operation failed', 'xenon-comment-review-agent'),
         ], $success ? 200 : 400);
     }
 
@@ -316,7 +323,7 @@ class RestAPI
         if (empty($ids) || !in_array($action, ['delete', 'retry'], true)) {
             return new \WP_REST_Response([
                 'success' => false,
-                'message' => __('参数无效', 'xenon-comment-review-agent'),
+                'message' => __('Invalid parameters', 'xenon-comment-review-agent'),
             ], 400);
         }
 
@@ -338,7 +345,7 @@ class RestAPI
         return new \WP_REST_Response([
             'success' => $success_count > 0,
             /* translators: %d: number of successfully processed items */
-            'message' => sprintf(__('成功处理 %d 条记录', 'xenon-comment-review-agent'), $success_count),
+            'message' => sprintf(__('%d records processed', 'xenon-comment-review-agent'), $success_count),
             'count' => $success_count,
         ], 200);
     }
@@ -354,7 +361,7 @@ class RestAPI
         if (empty($ids)) {
             return new \WP_REST_Response([
                 'success' => false,
-                'message' => __('参数无效', 'xenon-comment-review-agent'),
+                'message' => __('Invalid parameters', 'xenon-comment-review-agent'),
             ], 400);
         }
 
@@ -364,7 +371,7 @@ class RestAPI
         return new \WP_REST_Response([
             'success' => $deleted > 0,
             /* translators: %d: number of deleted log entries */
-            'message' => sprintf(__('成功删除 %d 条日志', 'xenon-comment-review-agent'), $deleted),
+            'message' => sprintf(__('%d log entries deleted', 'xenon-comment-review-agent'), $deleted),
             'count' => $deleted,
         ], 200);
     }
@@ -402,20 +409,27 @@ class RestAPI
     public function test_connection(\WP_REST_Request $request): \WP_REST_Response
     {
         $params = $request->get_json_params();
-        $provider_id = $params['provider'] ?? 'openai';
-        $api_key = $params['api_key'] ?? '';
-        $base_url = $params['base_url'] ?? '';
+        $settings = get_option('xcra_settings', []);
 
-        // If no key provided, use saved key
+        $provider_id = sanitize_text_field($params['provider'] ?? 'openai');
+        $api_key = sanitize_text_field($params['api_key'] ?? '');
+        $base_url = esc_url_raw($params['base_url'] ?? '');
+
         if (empty($api_key)) {
-            $settings = get_option('xcra_settings', []);
+            // Falling back to the stored key means the request did not prove knowledge of
+            // it, so the request is not allowed to choose where it gets sent either:
+            // POSTing {api_key:"", base_url:"https://attacker.example"} would otherwise
+            // make the site hand the real key to an arbitrary host. Pair the stored key
+            // with the stored endpoint. Testing a different endpoint requires typing the
+            // key in, which the settings form already does for a newly entered key.
             $api_key = $settings['api_key'] ?? '';
+            $base_url = $settings['api_base_url'] ?? '';
         }
 
         if (empty($api_key)) {
             return new \WP_REST_Response([
                 'success' => false,
-                'message' => __('请提供 API Key', 'xenon-comment-review-agent'),
+                'message' => __('Please provide an API key', 'xenon-comment-review-agent'),
             ], 400);
         }
 
@@ -425,7 +439,7 @@ class RestAPI
         if (!$provider) {
             return new \WP_REST_Response([
                 'success' => false,
-                'message' => __('未知的 AI 提供商', 'xenon-comment-review-agent'),
+                'message' => __('Unknown AI provider', 'xenon-comment-review-agent'),
             ], 400);
         }
 
@@ -439,9 +453,9 @@ class RestAPI
         return new \WP_REST_Response([
             'success' => $result['valid'],
             'message' => $result['valid']
-                ? __('API 连接测试成功！', 'xenon-comment-review-agent')
+                ? __('API connection test succeeded.', 'xenon-comment-review-agent')
                 /* translators: %s: error message from API */
-                : sprintf(__('连接失败: %s', 'xenon-comment-review-agent'), $result['error']),
+                : sprintf(__('Connection failed: %s', 'xenon-comment-review-agent'), $result['error']),
         ], $result['valid'] ? 200 : 400);
     }
 
@@ -458,7 +472,7 @@ class RestAPI
 
         return new \WP_REST_Response([
             'success' => true,
-            'message' => __('队列处理已触发', 'xenon-comment-review-agent'),
+            'message' => __('Queue processing triggered', 'xenon-comment-review-agent'),
             'stats' => $stats,
         ], 200);
     }
@@ -474,7 +488,7 @@ class RestAPI
         return new \WP_REST_Response([
             'success' => true,
             'deleted' => $deleted,
-            'message' => __('日志已清除', 'xenon-comment-review-agent'),
+            'message' => __('Logs cleared', 'xenon-comment-review-agent'),
         ], 200);
     }
 }

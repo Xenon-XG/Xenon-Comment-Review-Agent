@@ -33,27 +33,41 @@ class QueueProcessor
         // Register custom cron interval
         add_filter('cron_schedules', [$this, 'add_cron_interval']);
 
-        // Register cron event handler
+        // Register cron event handlers. The recurring sweep and the one-off run scheduled
+        // by ModerationQueue::request_immediate_run() share the same worker.
         add_action('xcra_process_queue', [$this, 'process']);
+        add_action('xcra_process_queue_now', [$this, 'process']);
 
-        // Schedule cron if not already scheduled or if interval changed
         $settings = get_option('xcra_settings', []);
-        $interval_minutes = max(1, (int) ($settings['cron_interval'] ?? 1));
-        $schedule_name = 'xcra_every_' . $interval_minutes . '_min';
 
-        $next = wp_next_scheduled('xcra_process_queue');
-        if ($next) {
-            // Check if schedule changed
-            $current_schedule = wp_get_schedule('xcra_process_queue');
-            if ($current_schedule !== $schedule_name) {
+        // Nothing is queued while moderation is off, so scheduling a recurring sweep for
+        // it only costs the site work. WP-Cron is not system cron: every due event is run
+        // by a loopback HTTP request that boots WordPress again, so a one-minute schedule
+        // on a site that never enabled the plugin is up to ~1440 pointless boots a day.
+        if (empty($settings['enabled'])) {
+            if (wp_next_scheduled('xcra_process_queue')) {
                 wp_clear_scheduled_hook('xcra_process_queue');
-                wp_schedule_event(time(), $schedule_name, 'xcra_process_queue');
             }
         } else {
-            wp_schedule_event(time(), $schedule_name, 'xcra_process_queue');
+            // Schedule cron if not already scheduled or if interval changed
+            $interval_minutes = max(1, (int) ($settings['cron_interval'] ?? 5));
+            $schedule_name = 'xcra_every_' . $interval_minutes . '_min';
+
+            $next = wp_next_scheduled('xcra_process_queue');
+            if ($next) {
+                // Check if schedule changed
+                $current_schedule = wp_get_schedule('xcra_process_queue');
+                if ($current_schedule !== $schedule_name) {
+                    wp_clear_scheduled_hook('xcra_process_queue');
+                    wp_schedule_event(time(), $schedule_name, 'xcra_process_queue');
+                }
+            } else {
+                wp_schedule_event(time(), $schedule_name, 'xcra_process_queue');
+            }
         }
 
-        // Cleanup old records twice daily
+        // Cleanup runs regardless: rows from a period when the plugin was enabled still
+        // age out, and twicedaily is negligible next to the queue sweep.
         add_action('xcra_cleanup', [$this, 'cleanup']);
         if (!wp_next_scheduled('xcra_cleanup')) {
             wp_schedule_event(time(), 'twicedaily', 'xcra_cleanup');
@@ -66,7 +80,7 @@ class QueueProcessor
     public function add_cron_interval(array $schedules): array
     {
         $settings = get_option('xcra_settings', []);
-        $interval_minutes = max(1, (int) ($settings['cron_interval'] ?? 1));
+        $interval_minutes = max(1, (int) ($settings['cron_interval'] ?? 5));
 
         $schedules['xcra_every_' . $interval_minutes . '_min'] = [
             'interval' => $interval_minutes * 60,
@@ -95,11 +109,27 @@ class QueueProcessor
         $queue->requeue_stale(self::MAX_ATTEMPTS);
 
         $processed = 0;
+        $seen = [];
         while ($processed < self::BATCH_SIZE) {
             $item = $queue->dequeue();
             if (!$item) {
                 break; // No more pending items
             }
+
+            // A transient failure puts the item back to 'pending', and dequeue() always
+            // returns the oldest pending row — which is that same item. Without this
+            // guard a provider returning 429 for a few seconds would burn all three
+            // attempts back-to-back inside one cron tick and bury the comment as an
+            // error, instead of retrying on later ticks as the retry design intends.
+            if (isset($seen[$item->id])) {
+                $queue->update($item->id, [
+                    'status' => 'pending',
+                    // Undo this speculative claim so the retry budget is not consumed.
+                    'attempts' => max(0, ((int) $item->attempts) - 1),
+                ]);
+                break;
+            }
+            $seen[$item->id] = true;
 
             $this->process_item($item, $queue, $agent);
             $processed++;
@@ -111,6 +141,8 @@ class QueueProcessor
      */
     private function process_item(object $item, ModerationQueue $queue, ModerationAgent $agent): void
     {
+        $settings = get_option('xcra_settings', []);
+
         $comment = get_comment($item->comment_id);
         if (!$comment) {
             // Comment was deleted
@@ -123,16 +155,35 @@ class QueueProcessor
             return;
         }
 
-        // Skip if comment was already manually moderated (only on first processing —
-        // dequeue() has already counted this run, so attempts === 1 means first pass).
-        // On a retry, reset the comment to hold so the AI can re-evaluate it.
-        if ($comment->comment_approved === '1' || $comment->comment_approved === 'trash' || $comment->comment_approved === 'spam') {
+        // An approved comment is normally evidence that a human already decided, so the
+        // AI stands down. But when the owner turned on "moderate approved comments" that
+        // is exactly the case they asked us to review — WordPress auto-approves anyone
+        // with one prior approved comment, which is the hole the setting exists to close.
+        // Treating approval as a human decision here made the setting do nothing at all.
+        $review_approved = !empty($settings['auto_queue_approved']);
+        $externally_moderated = ($comment->comment_approved === '1' && !$review_approved)
+            || $comment->comment_approved === 'trash'
+            || $comment->comment_approved === 'spam';
+
+        if ($externally_moderated) {
+            // dequeue() has already counted this run, so attempts === 1 is the first pass.
             if ((int) $item->attempts <= 1) {
-                // First processing — comment was moderated outside the plugin
                 $queue->update($item->id, [
                     'status' => 'completed',
                     'result' => 'approved',
                     'reason' => __('Comment was already manually moderated', 'xenon-comment-review-agent'),
+                    'processed_at' => current_time('mysql'),
+                ]);
+                return;
+            }
+            // A spam verdict is not re-litigated: Akismet and the like are a separate
+            // signal, and a model that can be talked into approving must not be able to
+            // overturn them.
+            if ($comment->comment_approved === 'spam') {
+                $queue->update($item->id, [
+                    'status' => 'completed',
+                    'result' => 'rejected',
+                    'reason' => __('Comment was marked as spam outside the plugin', 'xenon-comment-review-agent'),
                     'processed_at' => current_time('mysql'),
                 ]);
                 return;
@@ -166,10 +217,14 @@ class QueueProcessor
             }
         }
 
-        $settings = get_option('xcra_settings', []);
-
         // Run AI Agent moderation
         $result = $agent->moderate($context);
+
+        // Record the scan before branching on success. moderate() populates `injection`
+        // on its failure paths too, and dropping it there would contradict the promise
+        // that detection is always recorded — a payload aimed at a site with a broken
+        // API key would otherwise leave no badge and no audit row.
+        $signals = $this->record_injection($comment, $result);
 
         if (!$result['success']) {
             // Check if max attempts reached. dequeue() already counted this run.
@@ -177,7 +232,12 @@ class QueueProcessor
             if ($attempts >= self::MAX_ATTEMPTS) {
                 $queue->update($item->id, [
                     'status' => 'error',
-                    'reason' => $result['error'] ?? __('Max attempts reached', 'xenon-comment-review-agent'),
+                    // Provider error text is external input like any other; clamp it so a
+                    // gateway that echoes the request body cannot dump the whole prompt
+                    // into the queue table.
+                    'reason' => PromptGuard::clamp_reason(
+                        (string) ($result['error'] ?? __('Max attempts reached', 'xenon-comment-review-agent'))
+                    ),
                     'processed_at' => current_time('mysql'),
                 ]);
             } else {
@@ -190,7 +250,7 @@ class QueueProcessor
         }
 
         // Enforce the injection backstop before anything is applied.
-        $result = $this->enforce_injection_policy($comment, $result, $settings);
+        $result = $this->enforce_injection_policy($result, $signals, $settings);
 
         // Apply moderation result
         $this->apply_result($comment, $result);
@@ -209,7 +269,6 @@ class QueueProcessor
         // but a detected injection attempt is always recorded: that setting defaults to
         // off, so honouring it here would mean attacks are silently discarded on a fresh
         // install — exactly the visibility the detection exists to provide.
-        $signals = $result['injection_signals'] ?? '';
         if (!empty($settings['audit_log_enabled']) || $signals !== '') {
             AuditLog::get_instance()->log(
                 $item->comment_id,
@@ -226,34 +285,46 @@ class QueueProcessor
     }
 
     /**
-     * Record prompt-injection signals and apply the blocking policy.
+     * Persist the scan result on the comment, whether or not the AI call succeeded.
      *
-     * Detection itself always runs and is always recorded, so the site owner can see
-     * what is being attempted. Whether a hit changes the outcome is their call via the
-     * injection_block setting — the patterns are deliberately narrow, but an article
-     * that genuinely discusses AI moderation can still trip them, and on such a site
-     * the owner may prefer detection without enforcement.
+     * Separated from the blocking policy so it can run on the failure path too: the
+     * detection is a record of what was attempted and does not depend on the model
+     * having produced a verdict.
      *
-     * Only an approve decision is downgraded. If the model already chose to reject,
-     * overriding that to flag would make the outcome weaker rather than safer.
-     *
-     * @return array The result array, possibly with its action downgraded to flag.
+     * @return string Comma-joined signal names, empty when nothing matched.
      */
-    private function enforce_injection_policy(\WP_Comment $comment, array $result, array $settings): array
+    private function record_injection(\WP_Comment $comment, array $result): string
     {
         $scan = $result['injection'] ?? ['detected' => false, 'signals' => []];
 
         if (empty($scan['detected'])) {
             // Clear any stale badge from an earlier pass over this comment.
             delete_comment_meta($comment->comment_ID, '_xcra_injection');
-            return $result;
+            return '';
         }
 
         $signals = implode(', ', array_map('sanitize_key', (array) ($scan['signals'] ?? [])));
         update_comment_meta($comment->comment_ID, '_xcra_injection', $signals);
-        $result['injection_signals'] = $signals;
 
-        if (empty($settings['injection_block']) || $result['action'] !== 'approve') {
+        return $signals;
+    }
+
+    /**
+     * Apply the blocking policy for a detected injection attempt.
+     *
+     * Whether a hit changes the outcome is the site owner's call via the injection_block
+     * setting — the patterns are deliberately narrow, but an article that genuinely
+     * discusses AI moderation can still trip them, and on such a site the owner may
+     * prefer detection without enforcement.
+     *
+     * Only an approve decision is downgraded. If the model already chose to reject,
+     * overriding that to flag would make the outcome weaker rather than safer.
+     *
+     * @return array The result array, possibly with its action downgraded to flag.
+     */
+    private function enforce_injection_policy(array $result, string $signals, array $settings): array
+    {
+        if ($signals === '' || empty($settings['injection_block']) || $result['action'] !== 'approve') {
             return $result;
         }
 
@@ -289,7 +360,13 @@ class QueueProcessor
 
             case 'flag':
             default:
-                // Keep as pending (hold) but mark as flagged
+                // Put the comment on hold rather than assuming it already is. "Block
+                // auto-approval" has to mean "ensure not approved", not merely "skip the
+                // approve call" — otherwise any future change to the skip logic above
+                // turns this backstop into a no-op without anything looking wrong here.
+                if ($comment->comment_approved !== '0') {
+                    wp_set_comment_status($comment->comment_ID, 'hold');
+                }
                 update_comment_meta($comment->comment_ID, '_xcra_result', 'flagged');
                 update_comment_meta($comment->comment_ID, '_xcra_reason', $result['reason']);
                 break;

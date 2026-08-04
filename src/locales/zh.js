@@ -42,8 +42,8 @@ export default {
     'settings.enable_audit_log_help': '记录每次 AI 审核的详细信息，包括理由和 Token 用量。注意：命中注入特征的评论无论此项是否开启都会记入日志。',
     'settings.cleanup_days': '日志保留天数',
     'settings.cleanup_days_help': '超过此天数的队列记录和审核日志将被自动清理',
-    'settings.cron_interval': '队列触发间隔（分钟）',
-    'settings.cron_interval_help': '设置 WP-Cron 自动处理队列的时间间隔，修改后需保存并刷新页面生效',
+    'settings.cron_interval': '兜底扫描间隔（分钟）',
+    'settings.cron_interval_help': '新评论提交后会立即安排一次审核，通常几秒内完成。此项是兜底扫描的间隔，用于捡回没能立即执行的项目，一般无需调小。修改后需保存并刷新页面生效。',
 
     // Settings — Prompt injection
     'settings.injection_title': '提示词注入防护',

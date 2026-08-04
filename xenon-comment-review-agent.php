@@ -1,9 +1,9 @@
 <?php
 /**
  * Plugin Name:       Xenon Comment Review Agent
- * Description:       基于 AI Agent 模式的智能评论审核 WordPress 插件。支持 OpenAI，可扩展至其他 AI 提供商。自动批准、拒绝或标记评论。
- * Version:           1.2.0
- * Requires at least: 6.0
+ * Description:       AI-powered comment moderation using Agent mode. The AI reviews each comment in context and approves, rejects, or flags it for human review. OpenAI built-in, extensible to other providers.
+ * Version:           1.2.1
+ * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            Xenon
  * Text Domain:       xenon-comment-review-agent
@@ -16,7 +16,7 @@ namespace Xenon\CommentReviewAgent;
 defined('ABSPATH') || exit;
 
 // Plugin constants
-define('XCRA_VERSION', '1.2.0');
+define('XCRA_VERSION', '1.2.1');
 define('XCRA_FILE', __FILE__);
 define('XCRA_DIR', plugin_dir_path(__FILE__));
 define('XCRA_URL', plugin_dir_url(__FILE__));
@@ -67,11 +67,9 @@ spl_autoload_register(function ($class) {
  */
 function init_default_settings() {
     $settings = get_option('xcra_settings');
-    $needs_update = false;
 
     if (!is_array($settings)) {
         $settings = [];
-        $needs_update = true;
     }
 
     if (!isset($settings['ui_language'])) {
@@ -92,30 +90,36 @@ function init_default_settings() {
 
         $settings['ui_language'] = $default_lang;
         $settings['ui_language_name'] = $default_lang_name;
-        $needs_update = true;
     }
 
-    if ($needs_update) {
-        $defaults = [
-            'enabled' => false,
-            'ai_provider' => 'openai',
-            'ai_model' => 'gpt-4o-mini',
-            'api_key' => '',
-            'api_base_url' => '',
-            'system_prompt' => '',
-            'skip_admins' => true,
-            'auto_queue_approved' => false,
-            'audit_log_enabled' => false,
-            'cleanup_days' => 30,
-            'cron_interval' => 1,
-            // Detection always runs; this only controls whether a hit blocks
-            // auto-approval. Secure by default — a detected comment goes to a human
-            // rather than straight to the site.
-            'injection_block' => true,
-            'injection_patterns' => '',
-        ];
-        $settings = wp_parse_args($settings, $defaults);
-        update_option('xcra_settings', $settings);
+    $defaults = [
+        'enabled' => false,
+        'ai_provider' => 'openai',
+        'ai_model' => 'gpt-4o-mini',
+        'api_key' => '',
+        'api_base_url' => '',
+        'system_prompt' => '',
+        'skip_admins' => true,
+        'auto_queue_approved' => false,
+        'audit_log_enabled' => false,
+        'cleanup_days' => 30,
+        'cron_interval' => 5,
+        // Detection always runs; this only controls whether a hit blocks
+        // auto-approval. Secure by default — a detected comment goes to a human
+        // rather than straight to the site.
+        'injection_block' => true,
+        'injection_patterns' => '',
+    ];
+
+    // Merge unconditionally. This used to be gated on "the option is missing or has no
+    // ui_language", which meant a key added in a later version was never written to an
+    // existing installation: the admin screen showed the default (injection_block on)
+    // while the stored option had no such key, and empty() at the enforcement site read
+    // that absence as off. Any setting added from now on reaches existing sites too.
+    $merged = wp_parse_args($settings, $defaults);
+
+    if ($merged !== $settings) {
+        update_option('xcra_settings', $merged);
     }
 }
 
@@ -123,12 +127,13 @@ function init_default_settings() {
  * Plugin activation
  */
 register_activation_hook(__FILE__, function () {
-    // Create database tables. The version is recorded only after both succeed, so a
-    // failure part-way through leaves the migration to be retried on the next load
-    // rather than being marked done.
+    // The version is stamped only once the schema is verifiably in place, so a migration
+    // that could not run is retried on the next load instead of being marked done.
     ModerationQueue::create_table();
     AuditLog::create_table();
-    update_option('xcra_db_version', XCRA_DB_VERSION);
+    if (AuditLog::schema_is_current()) {
+        update_option('xcra_db_version', XCRA_DB_VERSION);
+    }
 
     // Set a flag to show welcome notice
     set_transient('xcra_activated', true, 30);
@@ -145,7 +150,11 @@ register_activation_hook(__FILE__, function () {
  * Plugin deactivation
  */
 register_deactivation_hook(__FILE__, function () {
+    // Every event, not just the queue sweep — the cleanup hook was left behind on
+    // deactivation and kept firing against a plugin that was no longer loaded.
     wp_clear_scheduled_hook('xcra_process_queue');
+    wp_clear_scheduled_hook('xcra_process_queue_now');
+    wp_clear_scheduled_hook('xcra_cleanup');
 });
 
 /**
@@ -157,7 +166,9 @@ add_action('plugins_loaded', function () {
     if ($installed_ver !== XCRA_DB_VERSION) {
         \Xenon\CommentReviewAgent\ModerationQueue::create_table();
         \Xenon\CommentReviewAgent\AuditLog::create_table();
-        update_option('xcra_db_version', XCRA_DB_VERSION);
+        if (\Xenon\CommentReviewAgent\AuditLog::schema_is_current()) {
+            update_option('xcra_db_version', XCRA_DB_VERSION);
+        }
     }
     
     init_default_settings();

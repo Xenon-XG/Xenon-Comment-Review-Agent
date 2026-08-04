@@ -29,10 +29,10 @@ class OpenAIProvider implements AIProviderInterface
     public function get_models(): array
     {
         return [
-            ['id' => 'gpt-4o-mini', 'name' => 'GPT-4o Mini (推荐)', 'description' => '成本低、速度快，适合审核任务'],
-            ['id' => 'gpt-4o', 'name' => 'GPT-4o', 'description' => '更强能力，成本较高'],
-            ['id' => 'gpt-4.1-mini', 'name' => 'GPT-4.1 Mini', 'description' => '混合推理模型'],
-            ['id' => 'gpt-4.1-nano', 'name' => 'GPT-4.1 Nano', 'description' => '超低成本'],
+            ['id' => 'gpt-4o-mini', 'name' => 'GPT-4o Mini', 'description' => __('Low cost and fast; a good default for moderation.', 'xenon-comment-review-agent')],
+            ['id' => 'gpt-4o', 'name' => 'GPT-4o', 'description' => __('More capable, higher cost.', 'xenon-comment-review-agent')],
+            ['id' => 'gpt-4.1-mini', 'name' => 'GPT-4.1 Mini', 'description' => __('Hybrid reasoning model.', 'xenon-comment-review-agent')],
+            ['id' => 'gpt-4.1-nano', 'name' => 'GPT-4.1 Nano', 'description' => __('Lowest cost.', 'xenon-comment-review-agent')],
         ];
     }
 

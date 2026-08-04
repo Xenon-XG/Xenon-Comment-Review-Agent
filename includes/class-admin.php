@@ -35,8 +35,8 @@ class Admin
     public function add_menu(): void
     {
         add_comments_page(
-            __('AI 评论审核', 'xenon-comment-review-agent'),
-            __('AI 审核', 'xenon-comment-review-agent'),
+            __('AI Comment Review', 'xenon-comment-review-agent'),
+            __('AI Review', 'xenon-comment-review-agent'),
             'manage_options',
             'xenon-comment-review-agent',
             [$this, 'render_page']
@@ -114,7 +114,7 @@ class Admin
             'auto_queue_approved' => false,
             'audit_log_enabled' => false,
             'cleanup_days' => 30,
-            'cron_interval' => 1,
+            'cron_interval' => 5,
             'injection_block' => true,
             'injection_patterns' => '',
             'ui_language' => 'en',
@@ -138,10 +138,38 @@ class Admin
     }
 
     /**
-     * Show admin notices
+     * Screens where this plugin's notices are worth showing.
+     *
+     * admin_notices fires on every screen in wp-admin, and the moderation warning has
+     * no expiry — so it used to appear on the media library, the theme editor and every
+     * other page, forever, with a dismiss button that only hides it until the next page
+     * load. Limiting it to the screens where the reader can actually act keeps the
+     * warning useful without turning it into wallpaper.
      */
+    private function is_relevant_screen(): bool
+    {
+        if (!function_exists('get_current_screen')) {
+            return false;
+        }
+        $screen = get_current_screen();
+        if (!$screen) {
+            return false;
+        }
+
+        return in_array($screen->id, [
+            'comments_page_' . XCRA_SLUG, // this plugin's own page
+            'edit-comments',              // the comments list
+            'options-discussion',         // where the setting being asked for lives
+            'plugins',                    // where the plugin was just activated
+        ], true);
+    }
+
     public function show_notices(): void
     {
+        if (!$this->is_relevant_screen()) {
+            return;
+        }
+
         // Notice: WordPress comment moderation not enabled
         if (get_transient('xcra_needs_moderation')) {
             $settings = get_option('xcra_settings', []);
@@ -155,8 +183,8 @@ class Admin
                         <?php
                         printf(
                             /* translators: %s: URL to discussion settings */
-                            esc_html__('为了让 AI 审核正常工作，请前往 %s 并启用「评论必须经人工批准」选项。', 'xenon-comment-review-agent'),
-                            '<a href="' . esc_url(admin_url('options-discussion.php')) . '">' . esc_html__('讨论设置', 'xenon-comment-review-agent') . '</a>'
+                            esc_html__('For AI review to work, go to %s and enable "Comment must be manually approved".', 'xenon-comment-review-agent'),
+                            '<a href="' . esc_url(admin_url('options-discussion.php')) . '">' . esc_html__('Discussion Settings', 'xenon-comment-review-agent') . '</a>'
                         );
                         ?>
                     </p>
@@ -175,8 +203,8 @@ class Admin
                     <?php
                     printf(
                         /* translators: %s: URL to settings page */
-                        esc_html__('插件已激活！请前往 %s 配置 AI 接口。', 'xenon-comment-review-agent'),
-                        '<a href="' . esc_url(admin_url('edit-comments.php?page=xenon-comment-review-agent')) . '">' . esc_html__('设置页面', 'xenon-comment-review-agent') . '</a>'
+                        esc_html__('Plugin activated. Go to %s to configure your AI provider.', 'xenon-comment-review-agent'),
+                        '<a href="' . esc_url(admin_url('edit-comments.php?page=xenon-comment-review-agent')) . '">' . esc_html__('the settings page', 'xenon-comment-review-agent') . '</a>'
                     );
                     ?>
                 </p>
@@ -186,10 +214,10 @@ class Admin
 
         // Notice: re-moderation success
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        if (isset($_GET['ai_remoderated'])) {
+        if (isset($_GET['xcra_remoderated'])) {
             ?>
             <div class="notice notice-success is-dismissible">
-                <p><?php esc_html_e('评论已重新加入 AI 审核队列。', 'xenon-comment-review-agent'); ?></p>
+                <p><?php esc_html_e('The comment has been queued for AI review again.', 'xenon-comment-review-agent'); ?></p>
             </div>
             <?php
         }

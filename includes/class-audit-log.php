@@ -67,6 +67,30 @@ class AuditLog
     }
 
     /**
+     * Whether the table actually has the columns this plugin version expects.
+     *
+     * dbDelta() returns nothing usable and swallows failures, so a migration that could
+     * not run — an ALTER blocked by a lock-wait timeout, or a database user without ALTER
+     * rights — would otherwise be recorded as done and never retried, leaving every
+     * subsequent insert failing silently against a missing column.
+     */
+    public static function schema_is_current(): bool
+    {
+        global $wpdb;
+        $table = esc_sql(self::get_table_name());
+
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter
+        $column = $wpdb->get_var("SHOW COLUMNS FROM `{$table}` LIKE 'injection'");
+        // phpcs:enable PluginCheck.Security.DirectDB.UnescapedDBParameter
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+
+        return !empty($column);
+    }
+
+    /**
      * Log a moderation action
      */
     public function log(int $comment_id, string $action, string $reason, array $meta = []): ?int
@@ -114,8 +138,10 @@ class AuditLog
         $comments = esc_sql($wpdb->comments);
         $posts = esc_sql($wpdb->posts);
 
-        $offset = absint(($args['page'] - 1) * $args['per_page']);
-        $per_page = absint($args['per_page']);
+        // Clamp before any arithmetic — see the note in ModerationQueue::get_items().
+        $per_page = max(1, min(100, absint($args['per_page'])));
+        $page = max(1, absint($args['page']));
+        $offset = ($page - 1) * $per_page;
         $order = strtoupper($args['order']) === 'ASC' ? 'ASC' : 'DESC';
 
         // Carries no caller value, so it is a literal fragment. "WHERE 1=1" lets it be
@@ -239,7 +265,7 @@ class AuditLog
         $result = (int) $wpdb->query(
             $wpdb->prepare(
                 "DELETE FROM `{$table}` WHERE created_at < %s",
-                gmdate('Y-m-d H:i:s', time() - ($days * DAY_IN_SECONDS))
+                gmdate('Y-m-d H:i:s', strtotime(current_time('mysql')) - ($days * DAY_IN_SECONDS))
             )
         );
         // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

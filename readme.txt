@@ -1,10 +1,10 @@
 === Xenon Comment Review Agent ===
 Contributors: xenon2233
 Tags: comments, moderation, ai, spam, openai
-Requires at least: 6.0
+Requires at least: 6.6
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,8 +29,9 @@ Xenon Comment Review Agent uses AI Agent technology to automatically review and 
 **How It Works:**
 
 1. A visitor submits a comment
-2. The comment enters the moderation queue
-3. WP-Cron triggers the AI Agent to review the comment
+2. The comment enters the moderation queue, which schedules a review straight away
+3. The AI Agent reviews the comment, usually within seconds of submission; a recurring
+   sweep picks up anything the immediate run missed
 4. The AI analyzes context (comment content, article title, author info) and decides:
    - ✅ **Approve** — Genuine, relevant comment → Published
    - 🚫 **Reject** — Spam, hate speech, or harmful → Trash
@@ -73,7 +74,11 @@ When the AI is uncertain about a comment, it flags the comment for human review 
 
 = Is my data sent to third parties? =
 
-Comment content is sent to the configured AI provider (e.g., OpenAI) for analysis. No other data is shared with third parties.
+Yes — to the AI provider you configure, and only there. To judge a comment the plugin sends
+the comment text, the author's name, email address and IP address, the post title, the first
+100 words of the post, and the parent comment when the comment is a reply. Nothing is sent
+anywhere else, and nothing is sent at all until you supply an API key and enable moderation.
+The "External Services" section below describes this in full.
 
 = Can I see why a comment was approved or rejected? =
 
@@ -97,8 +102,11 @@ This plugin sends comment data to the OpenAI API (or a compatible API endpoint c
 **What data is sent:**
 * Comment content (text)
 * Comment author name, email, and IP address
-* Post title and excerpt (for context)
-* Parent comment content (if the comment is a reply)
+* Post title, and the first 100 words of the post content (for context)
+* Parent comment content, when the comment is a reply and the parent is already published
+
+Each field is truncated before it is sent: 4000 characters for the comment, 1500 for the
+post extract, 1000 for the parent comment, and 200 for each of the author fields.
 
 **When data is sent:**
 * Data is sent when the WP-Cron queue processor runs to moderate pending comments
@@ -121,6 +129,62 @@ To build from source:
 2. Run `npm run build`
 
 == Changelog ==
+
+= 1.2.1 =
+
+Hardening and correctness pass over 1.2.0.
+
+Moderation timing:
+
+* Moderate a new comment immediately instead of waiting for the next scheduled sweep.
+  WP-Cron only runs when a page is loaded, so a comment previously waited for both the
+  next visitor and the configured interval; it is now usually reviewed within seconds
+* Only schedule the recurring sweep while moderation is enabled, and raise its default
+  interval to 5 minutes now that it is a fallback rather than the primary trigger
+
+Injection protection:
+
+* Normalise zero-width, bidi and full-width characters before matching, so a single
+  invisible codepoint no longer slips a payload past every detection pattern
+* Also scan the post title, post extract and author IP, which reach the model but were
+  previously excluded from detection
+* Derive the fence token from random_bytes() rather than wp_generate_password(), whose
+  public filter let another plugin make the token predictable
+* Prefer flagging over rejecting when a signal could be innocent, so an ordinary bug
+  report beginning "System: Windows 11" is held for a human rather than trashed
+* Record detections even when the AI request itself fails
+* Put a flagged comment on hold explicitly rather than assuming it already is
+
+Fixes:
+
+* Fix "Moderate approved comments" doing nothing. Comments WordPress had already approved
+  were closed as "already moderated" before the AI ever saw them, which is exactly the
+  case that setting exists to cover
+* Fix settings silently reverting. The settings screen re-seeded itself from the values
+  present at page load, so switching tabs and saving again could overwrite what had just
+  been stored
+* Fix custom detection patterns containing "<" being stripped on save
+* Fix new settings never reaching an existing installation, which left injection blocking
+  off while the settings screen showed it on
+* Fix the connection test sending the stored API key to a caller-supplied endpoint
+* Fix a fatal error when the queue or log endpoints were given a non-integer page size
+* Fix a transient provider failure consuming all three retries within one sweep
+* Fix a spam verdict from another plugin being overturned on retry
+* Fix the "comment re-queued" notice never appearing
+* Fix the cleanup cutoff comparing UTC against site-local timestamps
+* Fix the cleanup event being left scheduled after deactivation
+* Record the database version only once the schema is verifiably in place
+
+Housekeeping:
+
+* Restrict admin notices to the screens where they can be acted on
+* Remove all plugin data from every site of a multisite network on uninstall, including
+  the stored API key
+* Use English as the source language for all translatable strings, so the plugin can be
+  translated on translate.wordpress.org
+* Require WordPress 6.6 or later, matching the react-jsx-runtime script dependency the
+  admin interface is built against
+* Correct the readme description of what is sent to the AI provider
 
 = 1.2.0 =
 * Add prompt injection protection. Visitor-supplied data (comment body, author name and
@@ -169,6 +233,10 @@ To build from source:
 * Clean uninstall (removes all plugin data)
 
 == Upgrade Notice ==
+
+= 1.2.1 =
+Closes several ways a crafted comment could evade injection detection, and fixes settings
+that could silently revert or never take effect. Recommended for all users.
 
 = 1.2.0 =
 Adds prompt injection protection and fixes a bug that prevented the default moderation

@@ -92,7 +92,7 @@ class CommentHooks
         foreach ($columns as $key => $value) {
             $new_columns[$key] = $value;
             if ($key === 'comment') {
-                $new_columns['ai_moderation'] = __('AI 审核', 'xenon-comment-review-agent');
+                $new_columns['ai_moderation'] = __('AI Review', 'xenon-comment-review-agent');
             }
         }
         return $new_columns;
@@ -111,7 +111,7 @@ class CommentHooks
         $reason = get_comment_meta($comment_id, '_xcra_reason', true);
 
         if ($result === 'queued') {
-            echo wp_kses_post('<span style="color:#996800">⏳ ' . esc_html__('队列中', 'xenon-comment-review-agent') . '</span>');
+            echo wp_kses_post('<span style="color:#996800">⏳ ' . esc_html__('Queued', 'xenon-comment-review-agent') . '</span>');
             return;
         }
 
@@ -122,12 +122,12 @@ class CommentHooks
 
         // The reason is model-authored text influenced by the commenter, so it is
         // labelled as such rather than presented as the plugin's own verdict.
-        $hint = esc_attr(__('AI 生成的理由（内容受评论者影响，仅供参考）：', 'xenon-comment-review-agent') . $reason);
+        $hint = esc_attr(__('AI-written reason (influenced by the comment itself, treat as advisory): ', 'xenon-comment-review-agent') . $reason);
 
         $labels = [
-            'approved' => '<span style="color:#46b450" title="' . $hint . '">✅ ' . esc_html__('通过', 'xenon-comment-review-agent') . '</span>',
-            'rejected' => '<span style="color:#dc3232" title="' . $hint . '">🚫 ' . esc_html__('拒绝', 'xenon-comment-review-agent') . '</span>',
-            'flagged' => '<span style="color:#996800" title="' . $hint . '">⚠️ ' . esc_html__('需复审', 'xenon-comment-review-agent') . '</span>',
+            'approved' => '<span style="color:#46b450" title="' . $hint . '">✅ ' . esc_html__('Approved', 'xenon-comment-review-agent') . '</span>',
+            'rejected' => '<span style="color:#dc3232" title="' . $hint . '">🚫 ' . esc_html__('Rejected', 'xenon-comment-review-agent') . '</span>',
+            'flagged' => '<span style="color:#996800" title="' . $hint . '">⚠️ ' . esc_html__('Needs review', 'xenon-comment-review-agent') . '</span>',
         ];
 
         $output = $labels[$result] ?? '—';
@@ -137,8 +137,8 @@ class CommentHooks
         if (!empty($injection)) {
             $output .= '<br><span style="color:#d63638" title="' . esc_attr(
                 /* translators: %s: matched detection signal names */
-                sprintf(__('命中特征：%s', 'xenon-comment-review-agent'), $injection)
-            ) . '">🛡️ ' . esc_html__('疑似提示词注入', 'xenon-comment-review-agent') . '</span>';
+                sprintf(__('Matched signals: %s', 'xenon-comment-review-agent'), $injection)
+            ) . '">🛡️ ' . esc_html__('Possible prompt injection', 'xenon-comment-review-agent') . '</span>';
         }
 
         echo wp_kses_post($output);
@@ -162,7 +162,7 @@ class CommentHooks
         $actions['xcra_remoderate'] = sprintf(
             '<a href="%s">%s</a>',
             esc_url($url),
-            esc_html__('AI 重新审核', 'xenon-comment-review-agent')
+            esc_html__('Re-run AI review', 'xenon-comment-review-agent')
         );
 
         return $actions;
