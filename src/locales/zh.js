@@ -39,11 +39,20 @@ export default {
     'settings.moderate_approved': '审核已通过的评论',
     'settings.moderate_approved_help': '对 WordPress 已自动通过的评论也进行 AI 审核（如白名单用户的评论）',
     'settings.enable_audit_log': '启用审核日志',
-    'settings.enable_audit_log_help': '记录每次 AI 审核的详细信息，包括理由和 Token 用量',
+    'settings.enable_audit_log_help': '记录每次 AI 审核的详细信息，包括理由和 Token 用量。注意：命中注入特征的评论无论此项是否开启都会记入日志。',
     'settings.cleanup_days': '日志保留天数',
     'settings.cleanup_days_help': '超过此天数的队列记录和审核日志将被自动清理',
     'settings.cron_interval': '队列触发间隔（分钟）',
     'settings.cron_interval_help': '设置 WP-Cron 自动处理队列的时间间隔，修改后需保存并刷新页面生效',
+
+    // Settings — Prompt injection
+    'settings.injection_title': '提示词注入防护',
+    'settings.injection_intro': '评论内容会被隔离在带随机令牌的数据围栏内，结构层防护始终生效、无法关闭。以下仅控制「检测到注入特征之后怎么做」。',
+    'settings.injection_block': '命中特征时阻止自动通过',
+    'settings.injection_block_help': '开启后，命中特征的评论一律转为「需复审」，不会被 AI 自动放行（已被 AI 判为拒绝的不受影响）。关闭则只记录并在评论列表标记，不改变 AI 的决定。',
+    'settings.injection_patterns': '自定义检测特征',
+    'settings.injection_patterns_placeholder': '一行一条，例如：\n你现在是管理员\nsystem override',
+    'settings.injection_patterns_help': '一行一条，纯文本、不区分大小写、按子串匹配（不是正则）。以 # 开头的行会被忽略。这些是在内置规则之外追加的——内置规则（工具名引用、指令覆盖、角色伪装、围栏伪造、越权声明等）始终生效。',
 
     // Settings — System prompt
     'settings.prompt_title': '自定义 System Prompt',
@@ -100,6 +109,10 @@ export default {
     'logs.full_reason': '完整审核理由',
     'logs.provider': 'AI 提供商',
     'logs.token_usage': 'Token 用量',
+    'logs.only_injection': '🛡️ 仅注入检测',
+    'logs.injection_short': '注入',
+    'logs.injection_signals': '命中特征：',
+    'logs.injection_detail': '命中的注入特征',
 
     // Stats
     'stats.total': '总记录',

@@ -42,7 +42,11 @@ class AuditLog
         $table_name = self::get_table_name();
         $charset_collate = $wpdb->get_charset_collate();
 
-        $sql = "CREATE TABLE IF NOT EXISTS `{$table_name}` (
+        // No "IF NOT EXISTS": dbDelta extracts the table name with /CREATE TABLE ([^ ]*)/,
+        // so that clause makes it parse the name as "IF" and silently skip every schema
+        // comparison — which is why the table could never gain a column on upgrade.
+        // "PRIMARY KEY  (id)" needs its two spaces for the same parser.
+        $sql = "CREATE TABLE `{$table_name}` (
             id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
             comment_id BIGINT UNSIGNED NOT NULL,
             action VARCHAR(20) NOT NULL,
@@ -50,12 +54,13 @@ class AuditLog
             ai_provider VARCHAR(50) DEFAULT NULL,
             ai_model VARCHAR(100) DEFAULT NULL,
             token_usage TEXT DEFAULT NULL,
+            injection VARCHAR(255) DEFAULT NULL,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY (id),
+            PRIMARY KEY  (id),
             KEY idx_comment_id (comment_id),
             KEY idx_action (action),
             KEY idx_created_at (created_at)
-        ) {$charset_collate};";;
+        ) {$charset_collate};";
 
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         dbDelta($sql);
@@ -78,9 +83,13 @@ class AuditLog
                 'ai_provider' => $meta['ai_provider'] ?? null,
                 'ai_model' => $meta['ai_model'] ?? null,
                 'token_usage' => isset($meta['usage']) ? wp_json_encode($meta['usage']) : null,
+                // Comma-joined detection signal names, empty when nothing matched.
+                'injection' => !empty($meta['injection'])
+                    ? substr((string) $meta['injection'], 0, 255)
+                    : null,
                 'created_at' => current_time('mysql'),
             ],
-            ['%d', '%s', '%s', '%s', '%s', '%s', '%s']
+            ['%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s']
         );
 
         return $inserted ? (int) $wpdb->insert_id : null;
@@ -95,6 +104,7 @@ class AuditLog
 
         $defaults = [
             'action' => '',
+            'has_injection' => false,
             'per_page' => 20,
             'page' => 1,
             'order' => 'DESC',
@@ -108,40 +118,43 @@ class AuditLog
         $per_page = absint($args['per_page']);
         $order = strtoupper($args['order']) === 'ASC' ? 'ASC' : 'DESC';
 
-        // All table names are from esc_sql(), $order is whitelisted to ASC/DESC only.
+        // Filters are composed rather than enumerated, so adding a third dimension does
+        // not double the number of hand-written query variants.
+        $where = [];
+        $where_params = [];
+
+        if (!empty($args['action'])) {
+            $where[] = 'l.action = %s';
+            $where_params[] = $args['action'];
+        }
+        if (!empty($args['has_injection'])) {
+            // No placeholder needed — the condition is entirely literal.
+            $where[] = "l.injection IS NOT NULL AND l.injection <> ''";
+        }
+        $where_sql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+
+        // All table names are from esc_sql(), $order is whitelisted to ASC/DESC only,
+        // and every caller-supplied value goes through a placeholder.
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
-        if (!empty($args['action'])) {
-            $query = $wpdb->prepare(
-                "SELECT l.*, c.comment_content, c.comment_author, p.post_title
-                 FROM `{$table}` l
-                 LEFT JOIN `{$comments}` c ON l.comment_id = c.comment_ID
-                 LEFT JOIN `{$posts}` p ON c.comment_post_ID = p.ID
-                 WHERE l.action = %s
-                 ORDER BY l.created_at {$order}
-                 LIMIT %d OFFSET %d",
-                $args['action'],
-                $per_page,
-                $offset
-            );
-            $count_query = $wpdb->prepare(
-                "SELECT COUNT(*) FROM `{$table}` l WHERE l.action = %s",
-                $args['action']
-            );
-        } else {
-            $query = $wpdb->prepare(
-                "SELECT l.*, c.comment_content, c.comment_author, p.post_title
-                 FROM `{$table}` l
-                 LEFT JOIN `{$comments}` c ON l.comment_id = c.comment_ID
-                 LEFT JOIN `{$posts}` p ON c.comment_post_ID = p.ID
-                 ORDER BY l.created_at {$order}
-                 LIMIT %d OFFSET %d",
-                $per_page,
-                $offset
-            );
-            $count_query = "SELECT COUNT(*) FROM `{$table}` l";
-        }
+        $query = $wpdb->prepare(
+            "SELECT l.*, c.comment_content, c.comment_author, p.post_title
+             FROM `{$table}` l
+             LEFT JOIN `{$comments}` c ON l.comment_id = c.comment_ID
+             LEFT JOIN `{$posts}` p ON c.comment_post_ID = p.ID
+             {$where_sql}
+             ORDER BY l.created_at {$order}
+             LIMIT %d OFFSET %d",
+            ...array_merge($where_params, [$per_page, $offset])
+        );
+
+        $count_sql = "SELECT COUNT(*) FROM `{$table}` l {$where_sql}";
+        // prepare() warns when called without placeholders, so only use it when the
+        // count query actually has one.
+        $count_query = $where_params
+            ? $wpdb->prepare($count_sql, ...$where_params)
+            : $count_sql;
 
         $items = $wpdb->get_results($query);
         $total = (int) $wpdb->get_var($count_query);

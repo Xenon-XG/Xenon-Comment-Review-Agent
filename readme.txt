@@ -4,7 +4,7 @@ Tags: comments, moderation, ai, spam, openai
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.3
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,7 +23,8 @@ Xenon Comment Review Agent uses AI Agent technology to automatically review and 
 * 📝 **Audit Log** — Detailed logging of every moderation decision with reason, model, and token usage
 * 🌐 **Multi-Language UI** — Chinese and English interface, easily extensible to more languages
 * ⚙️ **Customizable System Prompt** — Full control over how the AI evaluates comments
-* 🛡️ **Smart Rules** — Skip admin comments, configurable queue interval, auto-cleanup old records
+* 🛡️ **Prompt Injection Protection** — Visitor data is isolated inside a fence carrying a per-request random token, so a comment cannot impersonate an instruction. Built-in detection patterns can be extended with your own, and a detected comment can be held for human review instead of being auto-approved
+* 🧹 **Smart Rules** — Skip admin comments, configurable queue interval, auto-cleanup old records
 
 **How It Works:**
 
@@ -121,6 +122,33 @@ To build from source:
 
 == Changelog ==
 
+= 1.2.0 =
+* Add prompt injection protection. Visitor-supplied data (comment body, author name and
+  email, article context, parent comment) is now isolated inside a fence whose delimiter
+  carries a per-request random token, so comment text cannot be read as an instruction to
+  the moderating model
+* Add configurable injection detection. Built-in patterns cover tool-name references,
+  instruction overrides, role spoofing, delimiter forgery and false authority claims;
+  site owners can add their own plain-text patterns in the settings page
+* Add a setting controlling whether a detection blocks auto-approval. Detection always
+  runs and is always recorded; enforcement is optional
+* Add an audit log filter and badge for injection detections. Detections are recorded
+  even when routine audit logging is disabled
+* Only include a parent comment in the AI context when it has been approved, closing a
+  channel where an unapproved comment could still reach the prompt
+* Fix the default system prompt never being used. It is stored as an empty string, so the
+  null-coalescing fallback never triggered and the model received no moderation rules
+* Fix a race in the moderation queue. Items are now claimed atomically, so concurrent
+  cron runs cannot moderate the same comment twice
+* Fix queue items becoming permanently stuck. Items abandoned by a worker that died
+  mid-request are now returned to the queue or marked as errors
+* Fix the admin UI language not following the stored setting on first load
+* Fix CREATE TABLE statements so dbDelta can perform schema upgrades. The previous
+  statements used IF NOT EXISTS, which made dbDelta parse the table name incorrectly and
+  silently skip every schema comparison
+* Add an injection column to the audit log table (database version 1.1.0)
+* Cap the length of every field sent to the AI provider and of the returned reason
+
 = 1.1.3 =
 * Fix Contributors username to match WordPress.org profile
 * Add External Services section declaring OpenAI API usage
@@ -141,6 +169,10 @@ To build from source:
 * Clean uninstall (removes all plugin data)
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+Adds prompt injection protection and fixes a bug that prevented the default moderation
+prompt from being used. Recommended for all users.
 
 = 1.0.0 =
 Initial release of Xenon Comment Review Agent.

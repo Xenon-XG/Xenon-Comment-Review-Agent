@@ -143,6 +143,8 @@ class RestAPI
             'audit_log_enabled' => false,
             'cleanup_days' => 30,
             'cron_interval' => 1,
+            'injection_block' => true,
+            'injection_patterns' => '',
             'ui_language' => 'en',
             'ui_language_name' => 'English',
         ];
@@ -174,7 +176,8 @@ class RestAPI
             'enabled', 'ai_provider', 'ai_model', 'api_key',
             'api_base_url', 'system_prompt', 'skip_admins',
             'auto_queue_approved', 'audit_log_enabled', 'cleanup_days',
-            'cron_interval', 'ui_language', 'ui_language_name',
+            'cron_interval', 'injection_block', 'injection_patterns',
+            'ui_language', 'ui_language_name',
         ];
 
         foreach ($allowed_keys as $key) {
@@ -229,7 +232,13 @@ class RestAPI
             case 'skip_admins':
             case 'auto_queue_approved':
             case 'audit_log_enabled':
+            case 'injection_block':
                 return (bool) $value;
+
+            case 'injection_patterns':
+                // Plain-text needles, one per line. sanitize_textarea_field keeps the
+                // line breaks the parser relies on while stripping control characters.
+                return sanitize_textarea_field($value);
 
             case 'cleanup_days':
                 return max(1, min(365, absint($value)));
@@ -377,6 +386,9 @@ class RestAPI
         $audit_log = AuditLog::get_instance();
         $result = $audit_log->get_logs([
             'action' => $request->get_param('action') ?: '',
+            // rest_sanitize_boolean, not a cast: (bool) '0' is false but (bool) 'false'
+            // would be true, and the value arrives as a query-string literal.
+            'has_injection' => rest_sanitize_boolean($request->get_param('has_injection')),
             'per_page' => $request->get_param('per_page') ?: 20,
             'page' => $request->get_param('page') ?: 1,
         ]);

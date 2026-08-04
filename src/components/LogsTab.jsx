@@ -29,7 +29,14 @@ export default function LogsTab({ showNotice }) {
         setSelectedIds([]);
         try {
             const params = new URLSearchParams({ page, per_page: perPage });
-            if (actionFilter) params.append('action', actionFilter);
+            // The injection view is a sentinel value in the same select rather than a
+            // second control: it filters on a different column, but to the user it is
+            // just one more way to narrow the list.
+            if (actionFilter === '__injection__') {
+                params.append('has_injection', '1');
+            } else if (actionFilter) {
+                params.append('action', actionFilter);
+            }
             const res = await apiFetch({ path: `/xcra/v1/logs?${params}` });
             setItems(res.items || []);
             setTotal(res.total || 0);
@@ -116,6 +123,7 @@ export default function LogsTab({ showNotice }) {
                         { label: t('logs.approved'), value: 'approve' },
                         { label: t('logs.rejected'), value: 'reject' },
                         { label: t('logs.flagged'), value: 'flag' },
+                        { label: t('logs.only_injection'), value: '__injection__' },
                     ]}
                     onChange={(val) => { setActionFilter(val); setPage(1); }}
                     __nextHasNoMarginBottom
@@ -215,6 +223,14 @@ export default function LogsTab({ showNotice }) {
                                             <span className={ACTION_LABELS[item.action]?.className || ''}>
                                                 {ACTION_LABELS[item.action]?.text || item.action}
                                             </span>
+                                            {item.injection && (
+                                                <span
+                                                    className="xcra-injection-badge"
+                                                    title={t('logs.injection_signals') + item.injection}
+                                                >
+                                                    🛡️ {t('logs.injection_short')}
+                                                </span>
+                                            )}
                                         </td>
                                         <td className="xcra-reason-cell" title={item.reason || ''}>
                                             {item.reason ? item.reason.substring(0, 50) + (item.reason.length > 50 ? '...' : '') : '—'}
@@ -239,6 +255,12 @@ export default function LogsTab({ showNotice }) {
                                                         <strong>{t('logs.full_reason')}:</strong>
                                                         <p>{item.reason || '—'}</p>
                                                     </div>
+                                                    {item.injection && (
+                                                        <div className="xcra-detail-section xcra-detail-injection">
+                                                            <strong>🛡️ {t('logs.injection_detail')}:</strong>
+                                                            <p><code>{item.injection}</code></p>
+                                                        </div>
+                                                    )}
                                                     <div className="xcra-detail-row-meta">
                                                         <span><strong>{t('logs.provider')}:</strong> {item.ai_provider || '—'}</span>
                                                         <span><strong>{t('logs.col_model')}:</strong> {item.ai_model || '—'}</span>

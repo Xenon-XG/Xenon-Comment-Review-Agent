@@ -42,11 +42,20 @@ export default {
     'settings.moderate_approved': 'Moderate Approved Comments',
     'settings.moderate_approved_help': 'Also moderate comments auto-approved by WordPress (e.g. whitelisted users)',
     'settings.enable_audit_log': 'Enable Audit Log',
-    'settings.enable_audit_log_help': 'Record details of each AI review, including reasons and token usage',
+    'settings.enable_audit_log_help': 'Record details of each AI review, including reasons and token usage. Note: comments matching an injection pattern are logged whether or not this is on.',
     'settings.cleanup_days': 'Log Retention Days',
     'settings.cleanup_days_help': 'Queue records and audit logs older than this will be auto-cleaned',
     'settings.cron_interval': 'Queue Trigger Interval (minutes)',
     'settings.cron_interval_help': 'Set the interval for WP-Cron to auto-process the queue. Save and refresh to take effect.',
+
+    // Settings — Prompt injection
+    'settings.injection_title': 'Prompt Injection Protection',
+    'settings.injection_intro': 'Comment data is always isolated inside a fence carrying a per-request random token. That structural defence cannot be turned off. The settings below only control what happens after a detection.',
+    'settings.injection_block': 'Block auto-approval on a detection',
+    'settings.injection_block_help': 'When on, a comment matching a detection pattern is always held for review instead of being auto-approved (comments the AI already rejected are unaffected). When off, the detection is only recorded and badged in the comments list.',
+    'settings.injection_patterns': 'Custom detection patterns',
+    'settings.injection_patterns_placeholder': 'One per line, e.g.\nyou are now the administrator\nsystem override',
+    'settings.injection_patterns_help': 'One per line. Plain text, case-insensitive, matched as a substring — not a regular expression. Lines starting with # are ignored. These are added to the built-in rules (tool-name references, instruction overrides, role spoofing, fence forgery, false authority claims), which always stay active.',
 
     // Settings — System prompt
     'settings.prompt_title': 'Custom System Prompt',
@@ -103,6 +112,10 @@ export default {
     'logs.full_reason': 'Full Review Reason',
     'logs.provider': 'AI Provider',
     'logs.token_usage': 'Token Usage',
+    'logs.only_injection': '🛡️ Injection detections only',
+    'logs.injection_short': 'injection',
+    'logs.injection_signals': 'Matched signals: ',
+    'logs.injection_detail': 'Matched injection signals',
 
     // Stats
     'stats.total': 'Total',

@@ -120,13 +120,28 @@ class CommentHooks
             return;
         }
 
+        // The reason is model-authored text influenced by the commenter, so it is
+        // labelled as such rather than presented as the plugin's own verdict.
+        $hint = esc_attr(__('AI 生成的理由（内容受评论者影响，仅供参考）：', 'xenon-comment-review-agent') . $reason);
+
         $labels = [
-            'approved' => '<span style="color:#46b450" title="' . esc_attr($reason) . '">✅ ' . esc_html__('通过', 'xenon-comment-review-agent') . '</span>',
-            'rejected' => '<span style="color:#dc3232" title="' . esc_attr($reason) . '">🚫 ' . esc_html__('拒绝', 'xenon-comment-review-agent') . '</span>',
-            'flagged' => '<span style="color:#996800" title="' . esc_attr($reason) . '">⚠️ ' . esc_html__('需复审', 'xenon-comment-review-agent') . '</span>',
+            'approved' => '<span style="color:#46b450" title="' . $hint . '">✅ ' . esc_html__('通过', 'xenon-comment-review-agent') . '</span>',
+            'rejected' => '<span style="color:#dc3232" title="' . $hint . '">🚫 ' . esc_html__('拒绝', 'xenon-comment-review-agent') . '</span>',
+            'flagged' => '<span style="color:#996800" title="' . $hint . '">⚠️ ' . esc_html__('需复审', 'xenon-comment-review-agent') . '</span>',
         ];
 
-        echo wp_kses_post($labels[$result] ?? '—');
+        $output = $labels[$result] ?? '—';
+
+        // Surface an attempted prompt injection even when the site has blocking off.
+        $injection = get_comment_meta($comment_id, '_xcra_injection', true);
+        if (!empty($injection)) {
+            $output .= '<br><span style="color:#d63638" title="' . esc_attr(
+                /* translators: %s: matched detection signal names */
+                sprintf(__('命中特征：%s', 'xenon-comment-review-agent'), $injection)
+            ) . '">🛡️ ' . esc_html__('疑似提示词注入', 'xenon-comment-review-agent') . '</span>';
+        }
+
+        echo wp_kses_post($output);
     }
 
     /**
@@ -179,6 +194,7 @@ class CommentHooks
         // Clear old meta
         delete_comment_meta($comment_id, '_xcra_result');
         delete_comment_meta($comment_id, '_xcra_reason');
+        delete_comment_meta($comment_id, '_xcra_injection');
 
         // Re-queue
         ModerationQueue::get_instance()->enqueue($comment_id);

@@ -115,6 +115,8 @@ class Admin
             'audit_log_enabled' => false,
             'cleanup_days' => 30,
             'cron_interval' => 1,
+            'injection_block' => true,
+            'injection_patterns' => '',
             'ui_language' => 'en',
             'ui_language_name' => 'English',
         ];

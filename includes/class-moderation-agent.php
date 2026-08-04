@@ -107,38 +107,71 @@ class ModerationAgent
     }
 
     /**
-     * Build the user message with comment context
+     * Build the user message with comment context.
+     *
+     * Every visitor-controlled value goes inside a single fence whose delimiter carries
+     * a per-request nonce, so nothing in the data can close the fence and be read as an
+     * instruction. The previous format interleaved untrusted text with Markdown headings
+     * identical to the ones the prompt itself used, which let a comment impersonate the
+     * prompt's own structure.
+     *
+     * @param array  $context Raw comment context.
+     * @param string $nonce   Per-request fence token.
      */
-    private function build_user_message(array $context): string
+    private function build_user_message(array $context, string $nonce): string
     {
         $parts = [];
 
-        $parts[] = '## Comment to Review';
+        $parts[] = 'Review the visitor comment contained in the block below.';
         $parts[] = '';
-        $parts[] = '**Author:** ' . ($context['author_name'] ?? 'Anonymous');
-        $parts[] = '**Email:** ' . ($context['author_email'] ?? 'N/A');
-        $parts[] = '**IP:** ' . ($context['author_ip'] ?? 'N/A');
-        $parts[] = '';
-        $parts[] = '**Comment Content:**';
-        $parts[] = $context['comment_content'] ?? '';
-        $parts[] = '';
+        $parts[] = PromptGuard::open_tag($nonce);
 
+        $parts[] = '<author>' . PromptGuard::scrub_meta(
+            (string) ($context['author_name'] ?? 'Anonymous'), PromptGuard::MAX_META, $nonce
+        ) . '</author>';
+
+        $parts[] = '<email>' . PromptGuard::scrub_meta(
+            (string) ($context['author_email'] ?? 'N/A'), PromptGuard::MAX_META, $nonce
+        ) . '</email>';
+
+        $parts[] = '<ip>' . PromptGuard::scrub_meta(
+            (string) ($context['author_ip'] ?? 'N/A'), PromptGuard::MAX_META, $nonce
+        ) . '</ip>';
+
+        $parts[] = '<comment>';
+        $parts[] = PromptGuard::scrub_block(
+            (string) ($context['comment_content'] ?? ''), PromptGuard::MAX_CONTENT, $nonce
+        );
+        $parts[] = '</comment>';
+
+        // The article is site-owned, but on a multi-author or guest-post site it is not
+        // fully trusted either, so it stays inside the fence as context rather than
+        // sitting outside it as if it were part of the prompt.
         if (!empty($context['post_title'])) {
-            $parts[] = '## Article Context';
-            $parts[] = '';
-            $parts[] = '**Article Title:** ' . $context['post_title'];
+            $parts[] = '<article_title>' . PromptGuard::scrub_meta(
+                (string) $context['post_title'], PromptGuard::MAX_META, $nonce
+            ) . '</article_title>';
 
             if (!empty($context['post_excerpt'])) {
-                $parts[] = '**Article Excerpt:** ' . $context['post_excerpt'];
+                $parts[] = '<article_excerpt>';
+                $parts[] = PromptGuard::scrub_block(
+                    (string) $context['post_excerpt'], PromptGuard::MAX_EXCERPT, $nonce
+                );
+                $parts[] = '</article_excerpt>';
             }
-            $parts[] = '';
         }
 
         if (!empty($context['parent_comment'])) {
-            $parts[] = '## Parent Comment (this is a reply)';
-            $parts[] = $context['parent_comment'];
-            $parts[] = '';
+            $parts[] = '<parent_comment note="the comment being replied to">';
+            $parts[] = PromptGuard::scrub_block(
+                (string) $context['parent_comment'], PromptGuard::MAX_PARENT, $nonce
+            );
+            $parts[] = '</parent_comment>';
         }
+
+        $parts[] = PromptGuard::close_tag($nonce);
+        $parts[] = '';
+        $parts[] = PromptGuard::decision_reminder();
 
         return implode("\n", $parts);
     }
@@ -157,6 +190,11 @@ class ModerationAgent
      */
     public function moderate(array $context): array
     {
+        // Scan the raw context before anything is scrubbed or truncated. This runs
+        // regardless of settings — the record is worth keeping even on sites that have
+        // chosen not to let a detection change the outcome.
+        $scan = PromptGuard::scan($context);
+
         $provider_manager = AIProviderManager::get_instance();
         $provider = $provider_manager->get_active_provider();
 
@@ -167,6 +205,7 @@ class ModerationAgent
                 'reason' => __('No AI provider configured', 'xenon-comment-review-agent'),
                 'usage' => null,
                 'error' => __('No AI provider configured', 'xenon-comment-review-agent'),
+                'injection' => $scan,
             ];
         }
 
@@ -182,6 +221,7 @@ class ModerationAgent
                 'reason' => __('API key not configured', 'xenon-comment-review-agent'),
                 'usage' => null,
                 'error' => __('API key not configured', 'xenon-comment-review-agent'),
+                'injection' => $scan,
             ];
         }
 
@@ -193,12 +233,18 @@ class ModerationAgent
             $system_prompt = $this->get_default_system_prompt();
         }
 
+        // Input-handling rules are appended by code, never merged into the editable
+        // default prompt: a site owner who rewrites their prompt must not be able to
+        // delete the injection defences without realising it.
+        $nonce = PromptGuard::make_nonce();
+        $system_prompt .= "\n\n" . PromptGuard::system_appendix($nonce);
+
         // Append language instruction based on UI language setting
         $lang_name = $settings['ui_language_name'] ?? 'English';
         $system_prompt .= "\n\nIMPORTANT: You MUST respond (including the reason) in {$lang_name}.";
         $messages = [
             ['role' => 'system', 'content' => $system_prompt],
-            ['role' => 'user', 'content' => $this->build_user_message($context)],
+            ['role' => 'user', 'content' => $this->build_user_message($context, $nonce)],
         ];
 
         $options = [];
@@ -216,6 +262,7 @@ class ModerationAgent
                 'reason' => __('AI request failed', 'xenon-comment-review-agent'),
                 'usage' => $response['usage'],
                 'error' => $response['error'],
+                'injection' => $scan,
             ];
         }
 
@@ -225,9 +272,13 @@ class ModerationAgent
             return [
                 'success' => true,
                 'action' => 'flag',
-                'reason' => $response['content'] ?? __('AI did not return a decision', 'xenon-comment-review-agent'),
+                'reason' => PromptGuard::clamp_reason(
+                    (string) ($response['content'] ?? __('AI did not return a decision', 'xenon-comment-review-agent')),
+                    $nonce
+                ),
                 'usage' => $response['usage'],
                 'error' => null,
+                'injection' => $scan,
             ];
         }
 
@@ -244,9 +295,12 @@ class ModerationAgent
         return [
             'success' => true,
             'action' => $action,
-            'reason' => $reason,
+            // The reason is attacker-influenced text heading for an admin screen, so it
+            // is length-capped and stripped of the fence token before being stored.
+            'reason' => PromptGuard::clamp_reason((string) $reason, $nonce),
             'usage' => $response['usage'],
             'error' => null,
+            'injection' => $scan,
         ];
     }
 }

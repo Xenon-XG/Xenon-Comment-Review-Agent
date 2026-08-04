@@ -1,9 +1,10 @@
 # Dev & build tooling
+# src/, package.json and webpack.config.js are deliberately SHIPPED: build/settings.js is
+# minified, and the WordPress.org guidelines expect the human-readable source for any
+# compiled asset. Keeping them in the package also makes the zip buildable on its own and
+# keeps the "== Development ==" section of readme.txt truthful.
 node_modules/
-src/
-package.json
 package-lock.json
-webpack.config.js
 .github/
 .gitignore
 .distignore

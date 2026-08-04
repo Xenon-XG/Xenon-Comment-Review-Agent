@@ -152,13 +152,19 @@ class QueueProcessor
             'post_excerpt' => $post ? wp_trim_words(strip_shortcodes(strip_tags($post->post_content)), 100, '...') : '',
         ];
 
-        // If it's a reply, include parent comment
+        // If it's a reply, include the parent comment — but only if it is published.
+        // An unapproved parent is visitor-controlled text that never passed review, so
+        // feeding it to the model would hand an attacker a free injection channel:
+        // post a payload as comment A, reply to it with comment B, and A reaches the
+        // prompt while judging B even though A itself was never approved.
         if ($comment->comment_parent) {
             $parent = get_comment($comment->comment_parent);
-            if ($parent) {
+            if ($parent && $parent->comment_approved === '1') {
                 $context['parent_comment'] = $parent->comment_content;
             }
         }
+
+        $settings = get_option('xcra_settings', []);
 
         // Run AI Agent moderation
         $result = $agent->moderate($context);
@@ -181,11 +187,11 @@ class QueueProcessor
             return;
         }
 
+        // Enforce the injection backstop before anything is applied.
+        $result = $this->enforce_injection_policy($comment, $result, $settings);
+
         // Apply moderation result
         $this->apply_result($comment, $result);
-
-        // Determine provider/model info
-        $settings = get_option('xcra_settings', []);
 
         // Update queue item
         $queue->update($item->id, [
@@ -197,9 +203,12 @@ class QueueProcessor
             'processed_at' => current_time('mysql'),
         ]);
 
-        // Log to audit log if enabled
-        $log_enabled = $settings['audit_log_enabled'] ?? false;
-        if ($log_enabled) {
+        // Log to the audit log. Routine decisions follow the audit_log_enabled setting,
+        // but a detected injection attempt is always recorded: that setting defaults to
+        // off, so honouring it here would mean attacks are silently discarded on a fresh
+        // install — exactly the visibility the detection exists to provide.
+        $signals = $result['injection_signals'] ?? '';
+        if (!empty($settings['audit_log_enabled']) || $signals !== '') {
             AuditLog::get_instance()->log(
                 $item->comment_id,
                 $result['action'],
@@ -208,9 +217,53 @@ class QueueProcessor
                     'ai_provider' => $settings['ai_provider'] ?? 'openai',
                     'ai_model' => $settings['ai_model'] ?? '',
                     'usage' => $result['usage'],
+                    'injection' => $signals,
                 ]
             );
         }
+    }
+
+    /**
+     * Record prompt-injection signals and apply the blocking policy.
+     *
+     * Detection itself always runs and is always recorded, so the site owner can see
+     * what is being attempted. Whether a hit changes the outcome is their call via the
+     * injection_block setting — the patterns are deliberately narrow, but an article
+     * that genuinely discusses AI moderation can still trip them, and on such a site
+     * the owner may prefer detection without enforcement.
+     *
+     * Only an approve decision is downgraded. If the model already chose to reject,
+     * overriding that to flag would make the outcome weaker rather than safer.
+     *
+     * @return array The result array, possibly with its action downgraded to flag.
+     */
+    private function enforce_injection_policy(\WP_Comment $comment, array $result, array $settings): array
+    {
+        $scan = $result['injection'] ?? ['detected' => false, 'signals' => []];
+
+        if (empty($scan['detected'])) {
+            // Clear any stale badge from an earlier pass over this comment.
+            delete_comment_meta($comment->comment_ID, '_xcra_injection');
+            return $result;
+        }
+
+        $signals = implode(', ', array_map('sanitize_key', (array) ($scan['signals'] ?? [])));
+        update_comment_meta($comment->comment_ID, '_xcra_injection', $signals);
+        $result['injection_signals'] = $signals;
+
+        if (empty($settings['injection_block']) || $result['action'] !== 'approve') {
+            return $result;
+        }
+
+        $result['action'] = 'flag';
+        $result['reason'] = PromptGuard::clamp_reason(sprintf(
+            /* translators: 1: matched detection signal names, 2: the AI's original reason */
+            __('[Held — prompt-injection signals detected: %1$s] The AI wanted to approve this comment: %2$s', 'xenon-comment-review-agent'),
+            $signals,
+            $result['reason']
+        ));
+
+        return $result;
     }
 
     /**

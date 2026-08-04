@@ -169,6 +169,27 @@ export default function SettingsTab({ initialSettings, providers, defaultSystemP
             </Card>
 
             <Card className="xcra-card">
+                <CardHeader><h2>{t('settings.injection_title')}</h2></CardHeader>
+                <CardBody>
+                    <p className="xcra-injection-intro">{t('settings.injection_intro')}</p>
+                    <ToggleControl
+                        label={t('settings.injection_block')}
+                        help={t('settings.injection_block_help')}
+                        checked={settings.injection_block}
+                        onChange={(val) => updateSetting('injection_block', val)}
+                    />
+                    <TextareaControl
+                        label={t('settings.injection_patterns')}
+                        value={settings.injection_patterns || ''}
+                        onChange={(val) => updateSetting('injection_patterns', val)}
+                        rows={6}
+                        placeholder={t('settings.injection_patterns_placeholder')}
+                        help={t('settings.injection_patterns_help')}
+                    />
+                </CardBody>
+            </Card>
+
+            <Card className="xcra-card">
                 <CardHeader><h2>{t('settings.prompt_title')}</h2></CardHeader>
                 <CardBody>
                     <TextareaControl

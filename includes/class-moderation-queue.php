@@ -52,7 +52,9 @@ class ModerationQueue
         $table_name = self::get_table_name();
         $charset_collate = $wpdb->get_charset_collate();
 
-        $sql = "CREATE TABLE IF NOT EXISTS `{$table_name}` (
+        // See the note in AuditLog::create_table(): "IF NOT EXISTS" breaks dbDelta's
+        // table-name parsing and disables schema upgrades entirely.
+        $sql = "CREATE TABLE `{$table_name}` (
             id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
             comment_id BIGINT UNSIGNED NOT NULL,
             status VARCHAR(20) NOT NULL DEFAULT 'pending',
@@ -63,16 +65,14 @@ class ModerationQueue
             attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             processed_at DATETIME DEFAULT NULL,
-            PRIMARY KEY (id),
+            PRIMARY KEY  (id),
             KEY idx_status (status),
             KEY idx_comment_id (comment_id),
             KEY idx_created_at (created_at)
-        ) {$charset_collate};";;
+        ) {$charset_collate};";
 
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         dbDelta($sql);
-
-        update_option('xcra_db_version', XCRA_DB_VERSION);
     }
 
     /**
