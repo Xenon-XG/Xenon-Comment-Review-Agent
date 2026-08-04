@@ -28,3 +28,11 @@ delete_transient('xcra_needs_moderation');
 // 4. Clear scheduled cron events
 wp_clear_scheduled_hook('xcra_process_queue');
 wp_clear_scheduled_hook('xcra_cleanup');
+
+// 5. Delete per-comment metadata.
+// delete_metadata() with $delete_all removes the key across every comment in one pass
+// and keeps the object cache consistent, which a direct DELETE on the meta table would
+// not. Without this the plugin's rows would outlive it in wp_commentmeta.
+delete_metadata('comment', 0, '_xcra_result', '', true);
+delete_metadata('comment', 0, '_xcra_reason', '', true);
+delete_metadata('comment', 0, '_xcra_injection', '', true);

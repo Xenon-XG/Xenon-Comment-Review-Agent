@@ -9,6 +9,10 @@ package-lock.json
 .gitignore
 .distignore
 
+# The CI packaging step rsyncs the repo root into dist/, which would otherwise copy
+# dist/ into itself and leave a stray empty directory inside the released zip.
+dist/
+
 # Git
 .git/
 
