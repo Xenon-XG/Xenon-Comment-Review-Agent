@@ -83,7 +83,7 @@ class ModerationQueue
         global $wpdb;
         $table = esc_sql(self::get_table_name());
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
         $existing = $wpdb->get_var(
             $wpdb->prepare(
                 // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -132,7 +132,7 @@ class ModerationQueue
         $table = esc_sql(self::get_table_name());
 
         for ($i = 0; $i < self::CLAIM_ATTEMPTS; $i++) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
             $item = $wpdb->get_row(
                 $wpdb->prepare(
                     // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -150,7 +150,7 @@ class ModerationQueue
             // Claim it — only succeeds if nobody else changed the status meanwhile.
             // processed_at doubles as the claim timestamp so requeue_stale() can
             // detect workers that died mid-flight.
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
             $claimed = $wpdb->update(
                 self::get_table_name(),
                 [
@@ -192,7 +192,7 @@ class ModerationQueue
         $table = esc_sql(self::get_table_name());
         $cutoff = gmdate('Y-m-d H:i:s', strtotime(current_time('mysql')) - (self::STALE_PROCESSING_MINUTES * MINUTE_IN_SECONDS));
 
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         // Rows claimed before the plugin tracked claim times have a NULL processed_at;
@@ -223,7 +223,7 @@ class ModerationQueue
         );
 
         // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 
         return $errored + $requeued;
     }
@@ -234,8 +234,10 @@ class ModerationQueue
     public function update(int $id, array $data): bool
     {
         global $wpdb;
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        // A custom table has no WordPress cache layer to go through.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
         $result = $wpdb->update(self::get_table_name(), $data, ['id' => $id]);
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
         return $result !== false;
     }
 
@@ -270,8 +272,9 @@ class ModerationQueue
                   LEFT JOIN `{$posts}` p ON c.comment_post_ID = p.ID";
 
         // All table names from esc_sql(), $orderby whitelisted, $order constrained to ASC/DESC.
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter
 
         if (!empty($args['status'])) {
             $query = $wpdb->prepare(
@@ -303,8 +306,9 @@ class ModerationQueue
         $items = $wpdb->get_results($query);
         $total = (int) $wpdb->get_var($count_query);
 
-        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:enable PluginCheck.Security.DirectDB.UnescapedDBParameter
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
 
         return [
             'items' => $items ?: [],
@@ -321,11 +325,17 @@ class ModerationQueue
         global $wpdb;
         $table = esc_sql(self::get_table_name());
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        // The only interpolated value is the esc_sql()'d table name; a table identifier
+        // cannot be passed as a placeholder.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter
         $stats = $wpdb->get_results(
-            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
             "SELECT status, result, COUNT(*) as count FROM `{$table}` GROUP BY status, result"
         );
+        // phpcs:enable PluginCheck.Security.DirectDB.UnescapedDBParameter
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 
         $result = [
             'total' => 0,
@@ -370,8 +380,10 @@ class ModerationQueue
     public function delete(int $id): bool
     {
         global $wpdb;
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        return $wpdb->delete(self::get_table_name(), ['id' => $id], ['%d']) !== false;
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        $deleted = $wpdb->delete(self::get_table_name(), ['id' => $id], ['%d']);
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        return $deleted !== false;
     }
 
     /**
@@ -382,7 +394,7 @@ class ModerationQueue
         global $wpdb;
 
         $table = esc_sql(self::get_table_name());
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $result = (int) $wpdb->query(
             $wpdb->prepare(
@@ -391,7 +403,7 @@ class ModerationQueue
             )
         );
         // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
         return $result;
     }
 }
