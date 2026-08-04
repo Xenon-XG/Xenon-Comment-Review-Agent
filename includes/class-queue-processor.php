@@ -149,8 +149,8 @@ class QueueProcessor
             'author_email' => $comment->comment_author_email,
             'author_ip' => $comment->comment_author_IP,
             'post_title' => $post ? $post->post_title : '',
-            // wp_strip_all_tags() rather than strip_tags(): it also drops the contents of
-            // script and style blocks, which would otherwise reach the model as text.
+            // wp_strip_all_tags() also drops the contents of script and style blocks,
+            // which would otherwise reach the model as if they were article text.
             'post_excerpt' => $post ? wp_trim_words(strip_shortcodes(wp_strip_all_tags($post->post_content)), 100, '...') : '',
         ];
 
