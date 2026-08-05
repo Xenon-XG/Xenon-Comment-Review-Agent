@@ -49,7 +49,19 @@ function xcra_uninstall_site() {
     delete_metadata('comment', 0, '_xcra_injection', '', true);
 }
 
-if (is_multisite()) {
+/**
+ * Run the cleanup once per site.
+ *
+ * Wrapped in a function rather than written at file scope: variables declared at the top
+ * level of uninstall.php are globals, and leaking $site_id / $site_ids into the global
+ * namespace is exactly what the prefix-all-globals rule exists to prevent.
+ */
+function xcra_uninstall_all_sites() {
+    if (!is_multisite()) {
+        xcra_uninstall_site();
+        return;
+    }
+
     // Bounded so deleting the plugin from a very large network cannot run past the
     // request timeout and leave the job half done with no way to resume it. A network
     // beyond this size should clean up with WP-CLI instead.
@@ -63,6 +75,6 @@ if (is_multisite()) {
         xcra_uninstall_site();
         restore_current_blog();
     }
-} else {
-    xcra_uninstall_site();
 }
+
+xcra_uninstall_all_sites();

@@ -97,7 +97,11 @@ class AuditLog
     {
         global $wpdb;
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+        // A custom table has no WordPress cache layer to write through. Written as a
+        // disable/enable block rather than a single-line ignore: the one-line form was
+        // reported anyway here, while the block form is honoured everywhere else in this
+        // file, so the file is now consistent about which form it uses.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
         $inserted = $wpdb->insert(
             self::get_table_name(),
             [
@@ -115,6 +119,7 @@ class AuditLog
             ],
             ['%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s']
         );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 
         return $inserted ? (int) $wpdb->insert_id : null;
     }
