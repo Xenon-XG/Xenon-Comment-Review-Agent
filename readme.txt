@@ -4,7 +4,7 @@ Tags: comments, moderation, ai, spam, openai
 Requires at least: 6.6
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -129,6 +129,12 @@ To build from source:
 2. Run `npm run build`
 
 == Changelog ==
+
+= 1.2.2 =
+
+* Move the multisite uninstall loop into a function, so it no longer leaves variables in
+  the global namespace
+* Use the same annotation form as the rest of the file for the audit log insert
 
 = 1.2.1 =
 

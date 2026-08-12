@@ -4,3 +4,5 @@ build/
 *.log
 .DS_Store
 Thumbs.db
+SVN_Build
+
