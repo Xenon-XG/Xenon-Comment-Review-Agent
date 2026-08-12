@@ -5,6 +5,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Rehearse the WordPress.org deploy without committing to SVN"
+        type: boolean
+        default: true
 
 jobs:
   build:
@@ -15,6 +20,30 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      # WordPress.org serves whatever tags/<Stable tag>/ contains, so a version that does
+      # not agree with itself ships the wrong thing — or nothing, if the tag is missing.
+      # First step in the job: a mismatch should stop the run before anything is published,
+      # not after the GitHub release is already out.
+      - name: Resolve and check the version
+        id: release
+        run: |
+          HEADER=$(grep -oP '^\s*\*\s*Version:\s*\K[0-9.]+' xenon-comment-review-agent.php)
+          STABLE=$(grep -oP '^Stable tag:\s*\K[0-9.]+' readme.txt)
+          echo "plugin header=$HEADER   readme Stable tag=$STABLE"
+          if [ "$HEADER" != "$STABLE" ]; then
+            echo "::error::plugin header ($HEADER) and readme Stable tag ($STABLE) disagree"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME#v}"
+            echo "git tag=$GITHUB_REF_NAME -> $TAG"
+            if [ "$TAG" != "$HEADER" ]; then
+              echo "::error::tag $GITHUB_REF_NAME does not match version $HEADER"
+              exit 1
+            fi
+          fi
+          echo "version=$HEADER" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -58,23 +87,6 @@ jobs:
         with:
           files: release/xenon-comment-review-agent.zip
 
-      # WordPress.org serves whatever tags/<Stable tag>/ contains, so a tag that does not
-      # match the version inside the files ships the wrong thing — or nothing, if the tag
-      # is missing. Failing here is much cheaper than finding out from the importer.
-      - name: Check the tag matches the version in the files
-        if: startsWith(github.ref, 'refs/tags/')
-        id: release
-        run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          HEADER=$(grep -oP '^\s*\*\s*Version:\s*\K[0-9.]+' xenon-comment-review-agent.php)
-          STABLE=$(grep -oP '^Stable tag:\s*\K[0-9.]+' readme.txt)
-          echo "tag=$TAG  plugin header=$HEADER  readme Stable tag=$STABLE"
-          if [ "$TAG" != "$HEADER" ] || [ "$TAG" != "$STABLE" ]; then
-            echo "::error::Version mismatch — tag $TAG, plugin header $HEADER, readme Stable tag $STABLE"
-            exit 1
-          fi
-          echo "version=$TAG" >> "$GITHUB_OUTPUT"
-
       # Everything the SVN dance used to require by hand: sync trunk, create the tag, sync
       # assets, all with a commit message the WordPress.org pre-commit hook will accept.
       #
@@ -83,9 +95,15 @@ jobs:
       # the lowercase directory in SVN; and the action's documentation does not state
       # whether it strips a leading "v" from the tag, so the value is computed above
       # instead of relying on it.
+      #
+      # A manual run defaults to dry_run, so the rehearsal is the safe path and a real
+      # deploy needs either a tag push or an explicit opt-out. On a tag push inputs.dry_run
+      # does not exist, so the expression falls through to false.
       - name: Deploy to WordPress.org
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         uses: 10up/action-wordpress-plugin-deploy@stable
+        with:
+          dry-run: ${{ inputs.dry_run || false }}
         env:
           SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
