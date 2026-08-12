@@ -51,9 +51,47 @@ jobs:
           name: xenon-comment-review-agent
           path: dist/
 
-      # The release asset is the real distribution zip — this is the file to submit.
+      # The release asset is the real distribution zip.
       - name: Upload to Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: release/xenon-comment-review-agent.zip
+
+      # WordPress.org serves whatever tags/<Stable tag>/ contains, so a tag that does not
+      # match the version inside the files ships the wrong thing — or nothing, if the tag
+      # is missing. Failing here is much cheaper than finding out from the importer.
+      - name: Check the tag matches the version in the files
+        if: startsWith(github.ref, 'refs/tags/')
+        id: release
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          HEADER=$(grep -oP '^\s*\*\s*Version:\s*\K[0-9.]+' xenon-comment-review-agent.php)
+          STABLE=$(grep -oP '^Stable tag:\s*\K[0-9.]+' readme.txt)
+          echo "tag=$TAG  plugin header=$HEADER  readme Stable tag=$STABLE"
+          if [ "$TAG" != "$HEADER" ] || [ "$TAG" != "$STABLE" ]; then
+            echo "::error::Version mismatch — tag $TAG, plugin header $HEADER, readme Stable tag $STABLE"
+            exit 1
+          fi
+          echo "version=$TAG" >> "$GITHUB_OUTPUT"
+
+      # Everything the SVN dance used to require by hand: sync trunk, create the tag, sync
+      # assets, all with a commit message the WordPress.org pre-commit hook will accept.
+      #
+      # SLUG and VERSION are set explicitly rather than left to their defaults. SLUG would
+      # otherwise come from the repository name, which is capitalised and would not match
+      # the lowercase directory in SVN; and the action's documentation does not state
+      # whether it strips a leading "v" from the tag, so the value is computed above
+      # instead of relying on it.
+      - name: Deploy to WordPress.org
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: 10up/action-wordpress-plugin-deploy@stable
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          SLUG: xenon-comment-review-agent
+          VERSION: ${{ steps.release.outputs.version }}
+          # Not the action's .wordpress-org default: the banner/icon/screenshots live in
+          # svn-assets/, which .distignore keeps out of the plugin download but .gitignore
+          # must NOT exclude, or the workflow would have nothing to upload.
+          ASSETS_DIR: svn-assets

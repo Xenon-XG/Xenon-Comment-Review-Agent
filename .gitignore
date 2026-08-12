@@ -1,6 +1,5 @@
 node_modules/
 build/
-.wordpress-org/
 *.log
 .DS_Store
 Thumbs.db
