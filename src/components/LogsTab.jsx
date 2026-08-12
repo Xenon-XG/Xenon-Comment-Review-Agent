@@ -18,10 +18,13 @@ export default function LogsTab({ showNotice }) {
     const [batchLoading, setBatchLoading] = useState(false);
     const [jumpPage, setJumpPage] = useState('');
 
+    // 'skip' covers the cases where an item left the queue without the AI ever running:
+    // the comment was deleted, or a human (or another plugin) had already ruled on it.
     const ACTION_LABELS = {
         approve: { text: '✅ ' + t('logs.approved'), className: 'xcra-result-approved' },
         reject: { text: '🚫 ' + t('logs.rejected'), className: 'xcra-result-rejected' },
         flag: { text: '⚠️ ' + t('logs.flagged'), className: 'xcra-result-flagged' },
+        skip: { text: '⏭️ ' + t('logs.skipped'), className: 'xcra-result-skipped' },
     };
 
     const fetchLogs = useCallback(async () => {
@@ -61,6 +64,23 @@ export default function LogsTab({ showNotice }) {
             showNotice(err.message || t('logs.clear_failed'), 'error');
         }
         setClearing(false);
+    };
+
+    // Send a comment back through moderation. The queue's retry works on a row that is
+    // still queued; by the time a review reaches this screen that row is gone, so this
+    // re-queues the comment itself and a second entry joins the first — the earlier
+    // decision stays on record rather than being overwritten.
+    const handleRecheck = async (id) => {
+        try {
+            await apiFetch({ path: `/xcra/v1/logs/recheck/${id}`, method: 'POST' });
+            showNotice(t('logs.recheck_queued'));
+        } catch (err) {
+            const byCode = {
+                gone: t('logs.recheck_gone'),
+                spam: t('logs.recheck_spam'),
+            };
+            showNotice(byCode[err.code] || err.message || t('queue.operation_failed'), 'error');
+        }
     };
 
     const handleBatchDelete = async () => {
@@ -123,6 +143,7 @@ export default function LogsTab({ showNotice }) {
                         { label: t('logs.approved'), value: 'approve' },
                         { label: t('logs.rejected'), value: 'reject' },
                         { label: t('logs.flagged'), value: 'flag' },
+                        { label: t('logs.skipped'), value: 'skip' },
                         { label: t('logs.only_injection'), value: '__injection__' },
                     ]}
                     onChange={(val) => { setActionFilter(val); setPage(1); }}
@@ -237,10 +258,16 @@ export default function LogsTab({ showNotice }) {
                                         </td>
                                         <td>{item.ai_model || '—'}</td>
                                         <td className="xcra-time-cell">{item.created_at || '—'}</td>
-                                        <td>
+                                        <td className="xcra-actions-cell">
                                             <Button variant="link" onClick={() => toggleExpand(item.id)}>
                                                 {isExpanded ? t('logs.collapse') : t('logs.detail')}
                                             </Button>
+                                            {/* No comment left to re-read, so nothing to re-review. */}
+                                            {item.comment_content && (
+                                                <Button variant="link" onClick={() => handleRecheck(item.id)}>
+                                                    {t('logs.recheck')}
+                                                </Button>
+                                            )}
                                         </td>
                                     </tr>
                                     {isExpanded && (

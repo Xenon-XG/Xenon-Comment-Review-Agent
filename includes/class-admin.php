@@ -112,7 +112,6 @@ class Admin
             'system_prompt' => '',
             'skip_admins' => true,
             'auto_queue_approved' => false,
-            'audit_log_enabled' => false,
             'cleanup_days' => 30,
             'cron_interval' => 5,
             'injection_block' => true,
@@ -212,12 +211,32 @@ class Admin
             <?php
         }
 
-        // Notice: re-moderation success
+        // Notice: outcome of a re-moderation request. It used to always claim success,
+        // which was wrong for a comment that had since been deleted or is sitting in the
+        // spam folder — both cases leave the queue untouched.
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         if (isset($_GET['xcra_remoderated'])) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            $outcome = sanitize_key(wp_unslash($_GET['xcra_remoderated']));
+            $messages = [
+                'queued' => [
+                    'success',
+                    __('The comment has been queued for AI review again.', 'xenon-comment-review-agent'),
+                ],
+                'gone' => [
+                    'error',
+                    __('That comment no longer exists.', 'xenon-comment-review-agent'),
+                ],
+                'spam' => [
+                    'error',
+                    __('This comment is marked as spam. Unmark it in WordPress first.', 'xenon-comment-review-agent'),
+                ],
+            ];
+            // '1' is what older links carried, before the outcome was reported back.
+            $notice = $messages[$outcome] ?? $messages['queued'];
             ?>
-            <div class="notice notice-success is-dismissible">
-                <p><?php esc_html_e('The comment has been queued for AI review again.', 'xenon-comment-review-agent'); ?></p>
+            <div class="notice notice-<?php echo esc_attr($notice[0]); ?> is-dismissible">
+                <p><?php echo esc_html($notice[1]); ?></p>
             </div>
             <?php
         }

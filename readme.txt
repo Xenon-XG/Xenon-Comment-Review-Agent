@@ -4,7 +4,7 @@ Tags: comments, moderation, ai, spam, openai
 Requires at least: 6.6
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.3
+Stable tag: 1.2.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -87,7 +87,7 @@ Yes. The Audit Log records every decision with the AI's reasoning, the model use
 == Screenshots ==
 
 1. Settings page — Configure AI provider, API key, and system prompt
-2. Queue management — Review the moderation queue with each decision and its reason
+2. Queue management — See what is still waiting for review, and retry anything that failed
 3. Statistics dashboard — Track approval, rejection, and flag rates at a glance
 
 == External Services ==
@@ -128,6 +128,36 @@ To build from source:
 2. Run `npm run build`
 
 == Changelog ==
+
+= 1.2.4 =
+
+The review queue is now only the work still waiting, not a history of everything.
+
+* A comment that has been reviewed leaves the queue and appears in the Audit Log. It used
+  to sit in both places at once, so the "pending review" screen filled up with comments
+  that had already been decided
+* The Audit Log now records every review. The "Enable Audit Log" setting is gone: with the
+  queue no longer keeping its own copy, that switch could silently discard the only record
+  of what the plugin did to your comments. How long entries are kept is still yours to set
+  through "Log retention days"
+* Add a "Skipped" entry type for comments that left the queue without a review — the
+  comment was deleted, or a human or another plugin had already ruled on it. These used to
+  disappear without a trace
+* Add "Review again" to the Audit Log, which sends a comment back through moderation. This
+  replaces re-running a finished item from the queue, which is no longer listed there. The
+  earlier entry is kept, so the log shows both decisions
+* "Review again" and the "Re-run AI review" row action on the comments screen now share one
+  implementation, and both refuse a comment sitting in the spam folder. The row action used
+  to quietly take it out of spam, which worked around the rule that a spam verdict is never
+  re-litigated. Unmark it in WordPress first to make that an explicit decision
+* Fix the "queued for AI review again" notice claiming success even when nothing had been
+  queued, such as for a comment that had since been deleted
+* The statistics tab now counts decisions from the audit log, so its figures follow the
+  log's retention: clearing the log, or letting entries age out, lowers them
+* Fix "Retry" on a failed item giving only a single further attempt instead of a fresh
+  budget of three, because the attempt counter was not reset along with the status
+* Existing completed rows are not deleted on upgrade; they are simply no longer listed,
+  and the usual cleanup ages them out
 
 = 1.2.3 =
 

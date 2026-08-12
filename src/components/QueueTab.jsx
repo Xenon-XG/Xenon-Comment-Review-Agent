@@ -17,17 +17,12 @@ export default function QueueTab({ showNotice }) {
     const [batchLoading, setBatchLoading] = useState(false);
     const [jumpPage, setJumpPage] = useState('');
 
+    // Only unfinished work reaches this tab: a decided comment moves to the audit log.
+    // 'error' stays because it is unfinished — it is waiting on a retry.
     const STATUS_LABELS = {
         pending: { text: '⏳ ' + t('queue.pending'), className: 'xcra-status-pending' },
         processing: { text: '🔄 ' + t('queue.processing'), className: 'xcra-status-processing' },
-        completed: { text: '✅ ' + t('queue.completed'), className: 'xcra-status-completed' },
         error: { text: '❌ ' + t('queue.error'), className: 'xcra-status-error' },
-    };
-
-    const RESULT_LABELS = {
-        approved: { text: '✅ ' + t('shared.result_approved'), className: 'xcra-result-approved' },
-        rejected: { text: '🚫 ' + t('shared.result_rejected'), className: 'xcra-result-rejected' },
-        flagged: { text: '⚠️ ' + t('shared.result_flagged'), className: 'xcra-result-flagged' },
     };
 
     const fetchQueue = useCallback(async () => {
@@ -129,7 +124,6 @@ export default function QueueTab({ showNotice }) {
                         { label: t('queue.all_status'), value: '' },
                         { label: t('queue.pending'), value: 'pending' },
                         { label: t('queue.processing'), value: 'processing' },
-                        { label: t('queue.completed'), value: 'completed' },
                         { label: t('queue.error'), value: 'error' },
                     ]}
                     onChange={(val) => { setStatusFilter(val); setPage(1); }}
@@ -199,8 +193,7 @@ export default function QueueTab({ showNotice }) {
                             <th>{t('queue.col_author')}</th>
                             <th>{t('queue.col_post')}</th>
                             <th>{t('queue.col_status')}</th>
-                            <th>{t('queue.col_result')}</th>
-                            <th>{t('queue.col_reason')}</th>
+                            <th>{t('queue.col_note')}</th>
                             <th>{t('queue.col_time')}</th>
                             <th>{t('queue.col_actions')}</th>
                         </tr>
@@ -228,19 +221,13 @@ export default function QueueTab({ showNotice }) {
                                         {STATUS_LABELS[item.status]?.text || item.status}
                                     </span>
                                 </td>
-                                <td>
-                                    {item.result ? (
-                                        <span className={RESULT_LABELS[item.result]?.className || ''}>
-                                            {RESULT_LABELS[item.result]?.text || item.result}
-                                        </span>
-                                    ) : '—'}
-                                </td>
+                                {/* Only an errored item carries text here — the reason it failed. */}
                                 <td className="xcra-reason-cell" title={item.reason || ''}>
-                                    {item.reason ? item.reason.substring(0, 40) + (item.reason.length > 40 ? '...' : '') : '—'}
+                                    {item.reason ? item.reason.substring(0, 60) + (item.reason.length > 60 ? '...' : '') : '—'}
                                 </td>
                                 <td className="xcra-time-cell">{item.created_at || '—'}</td>
                                 <td className="xcra-actions-cell">
-                                    {(item.status === 'error' || item.status === 'completed') && (
+                                    {item.status === 'error' && (
                                         <Button variant="link" onClick={() => handleRetry(item.id)}>
                                             {t('queue.retry')}
                                         </Button>

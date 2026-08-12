@@ -319,15 +319,21 @@ class ModerationQueue
                 $args['status']
             );
         } else {
+            // Unfiltered means "everything still open", not "everything ever queued".
+            // A decided item now lives in the audit log; the only 'completed' rows left
+            // are leftovers from before that change, or from a failed log write. Filtered
+            // out here rather than deleted on upgrade — cleanup() ages them out anyway,
+            // and destroying somebody's history during an update is not worth the tidiness.
             $query = $wpdb->prepare(
                 "SELECT {$select_fields}
                  FROM `{$table}` q {$joins}
+                 WHERE q.status <> 'completed'
                  ORDER BY q.`{$orderby}` {$order}
                  LIMIT %d OFFSET %d",
                 $per_page,
                 $offset
             );
-            $count_query = "SELECT COUNT(*) FROM `{$table}` q";
+            $count_query = "SELECT COUNT(*) FROM `{$table}` q WHERE q.status <> 'completed'";
         }
 
         $items = $wpdb->get_results($query);
@@ -345,7 +351,12 @@ class ModerationQueue
     }
 
     /**
-     * Get queue statistics
+     * Get queue statistics.
+     *
+     * Two sources now, because the data lives in two places: work still outstanding is
+     * counted here, and everything already decided is counted in the audit log. The
+     * decided figures therefore follow the log's retention — clearing it, or letting
+     * entries age past cleanup_days, lowers them.
      */
     public function get_stats(): array
     {
@@ -358,7 +369,7 @@ class ModerationQueue
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
         // phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter
         $stats = $wpdb->get_results(
-            "SELECT status, result, COUNT(*) as count FROM `{$table}` GROUP BY status, result"
+            "SELECT status, COUNT(*) as count FROM `{$table}` WHERE status <> 'completed' GROUP BY status"
         );
         // phpcs:enable PluginCheck.Security.DirectDB.UnescapedDBParameter
         // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
@@ -373,23 +384,39 @@ class ModerationQueue
             'approved' => 0,
             'rejected' => 0,
             'flagged' => 0,
+            'skipped' => 0,
         ];
 
-        foreach ($stats as $row) {
-            $result['total'] += $row->count;
+        foreach ((array) $stats as $row) {
             if (isset($result[$row->status])) {
-                $result[$row->status] += $row->count;
-            }
-            if ($row->result && isset($result[$row->result])) {
-                $result[$row->result] += $row->count;
+                $result[$row->status] += (int) $row->count;
             }
         }
+
+        $actions = AuditLog::get_instance()->get_action_counts();
+        $result['approved'] = $actions['approve'] ?? 0;
+        $result['rejected'] = $actions['reject'] ?? 0;
+        $result['flagged'] = $actions['flag'] ?? 0;
+        $result['skipped'] = $actions['skip'] ?? 0;
+
+        // 'completed' is the denominator the approval-rate percentages divide by, so it
+        // counts verdicts only. A skip means no review happened, and folding those in
+        // would make the three rates add up to less than 100% for no stated reason.
+        $result['completed'] = $result['approved'] + $result['rejected'] + $result['flagged'];
+        $result['total'] = $result['pending'] + $result['processing'] + $result['error']
+            + $result['completed'] + $result['skipped'];
 
         return $result;
     }
 
     /**
-     * Retry a failed queue item
+     * Retry a failed queue item.
+     *
+     * The attempt counter is reset along with the status. Without that, an item that
+     * had already used its three attempts came back with the counter still at three,
+     * so the first failure after the retry buried it again immediately — "retry" gave
+     * one shot rather than a fresh budget. Only an administrator can reach this, so
+     * there is no path for the reset to be triggered in a loop.
      */
     public function retry(int $id): bool
     {
@@ -397,6 +424,7 @@ class ModerationQueue
             'status' => 'pending',
             'result' => null,
             'reason' => null,
+            'attempts' => 0,
             'processed_at' => null,
         ]);
     }

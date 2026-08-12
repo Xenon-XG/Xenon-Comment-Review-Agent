@@ -145,13 +145,9 @@ class QueueProcessor
 
         $comment = get_comment($item->comment_id);
         if (!$comment) {
-            // Comment was deleted
-            $queue->update($item->id, [
-                'status' => 'completed',
-                'result' => 'rejected',
-                'reason' => __('Comment was deleted', 'xenon-comment-review-agent'),
-                'processed_at' => current_time('mysql'),
-            ]);
+            // Nothing left to moderate. Recorded as a skip rather than dropped silently,
+            // so the item is accounted for somewhere after it leaves the queue.
+            $this->finish($queue, $item, 'skip', __('Comment was deleted before review', 'xenon-comment-review-agent'));
             return;
         }
 
@@ -168,24 +164,14 @@ class QueueProcessor
         if ($externally_moderated) {
             // dequeue() has already counted this run, so attempts === 1 is the first pass.
             if ((int) $item->attempts <= 1) {
-                $queue->update($item->id, [
-                    'status' => 'completed',
-                    'result' => 'approved',
-                    'reason' => __('Comment was already manually moderated', 'xenon-comment-review-agent'),
-                    'processed_at' => current_time('mysql'),
-                ]);
+                $this->finish($queue, $item, 'skip', __('Comment was already manually moderated', 'xenon-comment-review-agent'));
                 return;
             }
             // A spam verdict is not re-litigated: Akismet and the like are a separate
             // signal, and a model that can be talked into approving must not be able to
             // overturn them.
             if ($comment->comment_approved === 'spam') {
-                $queue->update($item->id, [
-                    'status' => 'completed',
-                    'result' => 'rejected',
-                    'reason' => __('Comment was marked as spam outside the plugin', 'xenon-comment-review-agent'),
-                    'processed_at' => current_time('mysql'),
-                ]);
+                $this->finish($queue, $item, 'skip', __('Comment was marked as spam outside the plugin', 'xenon-comment-review-agent'));
                 return;
             }
             // Retry — reset comment to hold so AI re-evaluates
@@ -255,33 +241,60 @@ class QueueProcessor
         // Apply moderation result
         $this->apply_result($comment, $result);
 
-        // Update queue item
-        $queue->update($item->id, [
-            'status' => 'completed',
-            'result' => $result['action'] === 'approve' ? 'approved' : ($result['action'] === 'reject' ? 'rejected' : 'flagged'),
-            'reason' => $result['reason'],
+        // Hand the decision over to the audit log and drop the item from the queue.
+        $this->finish($queue, $item, $result['action'], $result['reason'], [
             'ai_provider' => $settings['ai_provider'] ?? 'openai',
             'ai_model' => $settings['ai_model'] ?? '',
-            'processed_at' => current_time('mysql'),
+            'usage' => $result['usage'],
+            'injection' => $signals,
         ]);
+    }
 
-        // Log to the audit log. Routine decisions follow the audit_log_enabled setting,
-        // but a detected injection attempt is always recorded: that setting defaults to
-        // off, so honouring it here would mean attacks are silently discarded on a fresh
-        // install — exactly the visibility the detection exists to provide.
-        if (!empty($settings['audit_log_enabled']) || $signals !== '') {
-            AuditLog::get_instance()->log(
-                $item->comment_id,
-                $result['action'],
-                $result['reason'],
-                [
-                    'ai_provider' => $settings['ai_provider'] ?? 'openai',
-                    'ai_model' => $settings['ai_model'] ?? '',
-                    'usage' => $result['usage'],
-                    'injection' => $signals,
-                ]
-            );
+    /**
+     * Record an outcome in the audit log and remove the item from the queue.
+     *
+     * The queue is the list of work still to be done; once a comment has an outcome it
+     * belongs in the log. Previously a decided item stayed in the queue as a 'completed'
+     * row *and* got a log entry, so the same review existed twice and the "pending
+     * review" screen filled up with things that had already been decided.
+     *
+     * The log write is unconditional now. It used to follow an "enable audit log"
+     * setting that defaulted to off — survivable while the queue kept its own copy, but
+     * not once this is the only surviving record of what the plugin did to someone's
+     * comments. Retention stays under the owner's control through cleanup_days.
+     *
+     * @param string $action One of approve/reject/flag, or 'skip' when no review ran.
+     */
+    private function finish(ModerationQueue $queue, object $item, string $action, string $reason, array $meta = []): void
+    {
+        // A skip never reaches apply_result(), so the "queued" marker enqueue() wrote
+        // would stay on the comment and the comments screen would keep showing
+        // "⏳ Queued" for something that is no longer queued at all. Cleared only while
+        // it still reads 'queued' — a real verdict from an earlier pass is left alone.
+        if ($action === 'skip' && get_comment_meta((int) $item->comment_id, '_xcra_result', true) === 'queued') {
+            delete_comment_meta((int) $item->comment_id, '_xcra_result');
+            delete_comment_meta((int) $item->comment_id, '_xcra_reason');
         }
+
+        $logged = AuditLog::get_instance()->log((int) $item->comment_id, $action, $reason, $meta);
+
+        if ($logged === null) {
+            // The insert failed — a missing column, a table that never got created. Do
+            // not delete the last remaining trace of this review on the way out; leave
+            // the old-style completed row behind instead, which cleanup() still ages out.
+            $map = ['approve' => 'approved', 'reject' => 'rejected', 'flag' => 'flagged'];
+            $queue->update((int) $item->id, [
+                'status' => 'completed',
+                'result' => $map[$action] ?? null,
+                'reason' => $reason,
+                'ai_provider' => $meta['ai_provider'] ?? null,
+                'ai_model' => $meta['ai_model'] ?? null,
+                'processed_at' => current_time('mysql'),
+            ]);
+            return;
+        }
+
+        $queue->delete((int) $item->id);
     }
 
     /**

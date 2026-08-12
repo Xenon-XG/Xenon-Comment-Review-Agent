@@ -4,6 +4,11 @@ on:
   push:
     tags:
       - 'v*'
+    # dev builds and packages, but never publishes: the release upload is fenced to tags
+    # and the WordPress.org deploy to tags on main. Pushing here is how a change gets
+    # checked end to end before it is worth tagging.
+    branches:
+      - dev
   workflow_dispatch:
     inputs:
       dry_run:
@@ -99,8 +104,15 @@ jobs:
       # A manual run defaults to dry_run, so the rehearsal is the safe path and a real
       # deploy needs either a tag push or an explicit opt-out. On a tag push inputs.dry_run
       # does not exist, so the expression falls through to false.
+      #
+      # A manual run is additionally pinned to main. The condition used to accept any
+      # workflow_dispatch, which meant this step was reachable from dev — unticking the
+      # dry-run box there would have pushed unreleased work straight to WordPress.org.
+      # A push to a branch never reaches this step at all.
       - name: Deploy to WordPress.org
-        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        if: >-
+          github.ref_type == 'tag' ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         uses: 10up/action-wordpress-plugin-deploy@stable
         with:
           dry-run: ${{ inputs.dry_run || false }}

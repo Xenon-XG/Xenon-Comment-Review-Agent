@@ -188,18 +188,53 @@ class CommentHooks
             wp_die(esc_html__('You do not have permission to do this.', 'xenon-comment-review-agent'));
         }
 
-        // Set comment back to pending
-        wp_set_comment_status($comment_id, 'hold');
+        $outcome = self::requeue_for_review($comment_id);
 
-        // Clear old meta
+        wp_safe_redirect(admin_url('edit-comments.php?xcra_remoderated=' . rawurlencode($outcome)));
+        exit;
+    }
+
+    /**
+     * Send a comment back through AI review.
+     *
+     * Shared by the "Re-run AI review" row action on the comments screen and by
+     * "Review again" in the audit log, so the two cannot drift apart. The audit log
+     * needs it because a decided comment no longer has a queue row to retry — the
+     * review it belongs to has already moved to the log.
+     *
+     * @return string One of 'queued', 'gone', 'spam' or 'failed'.
+     */
+    public static function requeue_for_review(int $comment_id): string
+    {
+        $comment = get_comment($comment_id);
+        if (!$comment) {
+            return 'gone';
+        }
+
+        // Spam stays spam. QueueProcessor refuses to re-litigate a spam verdict so that
+        // a model which can be talked into approving cannot overturn Akismet; putting
+        // the comment on hold on the way in would defeat that guard from the other side,
+        // and this path used to do exactly that. Unmarking it in WordPress first makes
+        // the decision an explicit human one instead of a side effect of this button.
+        if ($comment->comment_approved === 'spam') {
+            return 'spam';
+        }
+
+        // Back to pending. An approved or trashed comment looks to the processor like
+        // one a human already ruled on, and it closes those out untouched rather than
+        // second-guessing the decision — so without this the button would appear to do
+        // nothing at all.
+        if ($comment->comment_approved !== '0') {
+            wp_set_comment_status($comment_id, 'hold');
+        }
+
+        // Drop the previous verdict first, so the comments screen does not keep showing
+        // a stale badge while the new review is pending. Order matters: enqueue() writes
+        // the 'queued' marker straight after.
         delete_comment_meta($comment_id, '_xcra_result');
         delete_comment_meta($comment_id, '_xcra_reason');
         delete_comment_meta($comment_id, '_xcra_injection');
 
-        // Re-queue
-        ModerationQueue::get_instance()->enqueue($comment_id);
-
-        wp_safe_redirect(admin_url('edit-comments.php?xcra_remoderated=1'));
-        exit;
+        return ModerationQueue::get_instance()->enqueue($comment_id) !== null ? 'queued' : 'failed';
     }
 }

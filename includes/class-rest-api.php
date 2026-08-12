@@ -109,6 +109,13 @@ class RestAPI
             'permission_callback' => [$this, 'check_permission'],
         ]);
 
+        // Send the comment behind a log entry back through moderation
+        register_rest_route($namespace, '/logs/recheck/(?P<id>\d+)', [
+            'methods' => 'POST',
+            'callback' => [$this, 'recheck_log_entry'],
+            'permission_callback' => [$this, 'check_permission'],
+        ]);
+
         // Test API connection
         register_rest_route($namespace, '/test', [
             'methods' => 'POST',
@@ -140,7 +147,6 @@ class RestAPI
             'system_prompt' => '',
             'skip_admins' => true,
             'auto_queue_approved' => false,
-            'audit_log_enabled' => false,
             'cleanup_days' => 30,
             'cron_interval' => 5,
             'injection_block' => true,
@@ -175,7 +181,7 @@ class RestAPI
         $allowed_keys = [
             'enabled', 'ai_provider', 'ai_model', 'api_key',
             'api_base_url', 'system_prompt', 'skip_admins',
-            'auto_queue_approved', 'audit_log_enabled', 'cleanup_days',
+            'auto_queue_approved', 'cleanup_days',
             'cron_interval', 'injection_block', 'injection_patterns',
             'ui_language', 'ui_language_name',
         ];
@@ -231,7 +237,6 @@ class RestAPI
             case 'enabled':
             case 'skip_admins':
             case 'auto_queue_approved':
-            case 'audit_log_enabled':
             case 'injection_block':
                 return (bool) $value;
 
@@ -374,6 +379,49 @@ class RestAPI
             'message' => sprintf(__('%d log entries deleted', 'xenon-comment-review-agent'), $deleted),
             'count' => $deleted,
         ], 200);
+    }
+
+    /**
+     * POST /logs/recheck/{id} — Put a comment through moderation again.
+     *
+     * The queue's own retry works on a row that is still there; a decided comment no
+     * longer has one, so this re-queues it by comment id instead.
+     *
+     * Responses carry a `code` alongside the message. The admin screen renders in the
+     * plugin's own UI language, which is a separate choice from the WordPress locale
+     * these strings are translated into, so the client matches on the code and only
+     * falls back to the message.
+     */
+    public function recheck_log_entry(\WP_REST_Request $request): \WP_REST_Response
+    {
+        $log_id = (int) $request->get_param('id');
+        $comment_id = AuditLog::get_instance()->get_comment_id($log_id);
+
+        if (!$comment_id) {
+            return new \WP_REST_Response([
+                'success' => false,
+                'code' => 'not_found',
+                'message' => __('Log entry not found', 'xenon-comment-review-agent'),
+            ], 404);
+        }
+
+        // Same helper the comments-screen row action uses, so a re-review behaves
+        // identically wherever it is started from.
+        $outcome = CommentHooks::requeue_for_review($comment_id);
+
+        $responses = [
+            'queued' => [200, __('Comment queued for another review', 'xenon-comment-review-agent')],
+            'gone' => [404, __('That comment no longer exists', 'xenon-comment-review-agent')],
+            'spam' => [400, __('This comment is marked as spam. Unmark it in WordPress first.', 'xenon-comment-review-agent')],
+            'failed' => [500, __('Operation failed', 'xenon-comment-review-agent')],
+        ];
+        [$status, $message] = $responses[$outcome] ?? $responses['failed'];
+
+        return new \WP_REST_Response([
+            'success' => $outcome === 'queued',
+            'code' => $outcome,
+            'message' => $message,
+        ], $status);
     }
 
     /**

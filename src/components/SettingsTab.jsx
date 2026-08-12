@@ -144,12 +144,6 @@ export default function SettingsTab({ initialSettings, onSaved, providers, defau
                         checked={settings.auto_queue_approved}
                         onChange={(val) => updateSetting('auto_queue_approved', val)}
                     />
-                    <ToggleControl
-                        label={t('settings.enable_audit_log')}
-                        help={t('settings.enable_audit_log_help')}
-                        checked={settings.audit_log_enabled}
-                        onChange={(val) => updateSetting('audit_log_enabled', val)}
-                    />
                     <TextControl
                         label={t('settings.cleanup_days')}
                         type="number"

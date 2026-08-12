@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Xenon Comment Review Agent
  * Description:       AI-powered comment moderation using Agent mode. The AI reviews each comment in context and approves, rejects, or flags it for human review. OpenAI built-in, extensible to other providers.
- * Version:           1.2.3
+ * Version:           1.2.4
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            Xenon
@@ -16,7 +16,7 @@ namespace Xenon\CommentReviewAgent;
 defined('ABSPATH') || exit;
 
 // Plugin constants
-define('XCRA_VERSION', '1.2.3');
+define('XCRA_VERSION', '1.2.4');
 define('XCRA_FILE', __FILE__);
 define('XCRA_DIR', plugin_dir_path(__FILE__));
 define('XCRA_URL', plugin_dir_url(__FILE__));
@@ -101,7 +101,6 @@ function init_default_settings() {
         'system_prompt' => '',
         'skip_admins' => true,
         'auto_queue_approved' => false,
-        'audit_log_enabled' => false,
         'cleanup_days' => 30,
         'cron_interval' => 5,
         // Detection always runs; this only controls whether a hit blocks

@@ -213,6 +213,59 @@ class AuditLog
     }
 
     /**
+     * Look up the comment an entry refers to.
+     *
+     * Re-reviewing from the log screen works from the entry the admin clicked, and the
+     * comment is resolved here rather than taken from the request, so the id that gets
+     * re-queued is always one this plugin actually recorded a decision for.
+     *
+     * @return int|null Null when the entry does not exist.
+     */
+    public function get_comment_id(int $log_id): ?int
+    {
+        global $wpdb;
+        $table = esc_sql(self::get_table_name());
+
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $id = $wpdb->get_var($wpdb->prepare("SELECT comment_id FROM `{$table}` WHERE id = %d", $log_id));
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+
+        return $id === null ? null : (int) $id;
+    }
+
+    /**
+     * Count entries per action.
+     *
+     * The log is where a finished review lives, so the approved / rejected / flagged
+     * figures on the statistics tab are counted from here rather than from the queue.
+     *
+     * @return array<string,int> Action name => number of entries.
+     */
+    public function get_action_counts(): array
+    {
+        global $wpdb;
+        $table = esc_sql(self::get_table_name());
+
+        // Only the esc_sql()'d table name is interpolated; an identifier cannot be a
+        // placeholder. No caller value reaches this query at all.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter
+        $rows = $wpdb->get_results("SELECT action, COUNT(*) as count FROM `{$table}` GROUP BY action");
+        // phpcs:enable PluginCheck.Security.DirectDB.UnescapedDBParameter
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+
+        $counts = [];
+        foreach ((array) $rows as $row) {
+            $counts[(string) $row->action] = (int) $row->count;
+        }
+
+        return $counts;
+    }
+
+    /**
      * Delete logs by an array of IDs
      */
     public function delete_by_ids(array $ids): int

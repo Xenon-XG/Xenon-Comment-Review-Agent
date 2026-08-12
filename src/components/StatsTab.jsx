@@ -62,6 +62,12 @@ export default function StatsTab() {
                         <div className="xcra-stat-rate">{rate(stats.flagged)}%</div>
                     </CardBody>
                 </Card>
+                <Card className="xcra-stat-card xcra-stat-skipped">
+                    <CardBody>
+                        <div className="xcra-stat-number">{stats.skipped || 0}</div>
+                        <div className="xcra-stat-label">{t('stats.skipped')}</div>
+                    </CardBody>
+                </Card>
                 <Card className="xcra-stat-card xcra-stat-error">
                     <CardBody>
                         <div className="xcra-stat-number">{stats.error}</div>

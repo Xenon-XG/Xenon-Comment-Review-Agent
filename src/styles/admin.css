@@ -248,10 +248,6 @@
     color: #0073aa;
 }
 
-.xcra-status-completed {
-    color: #46b450;
-}
-
 .xcra-status-error {
     color: #dc3232;
 }
@@ -268,6 +264,12 @@
 
 .xcra-result-flagged {
     color: #996800;
+    font-weight: 500;
+}
+
+/* Left the queue without a verdict — muted, since nothing was decided. */
+.xcra-result-skipped {
+    color: #646970;
     font-weight: 500;
 }
 
@@ -353,6 +355,10 @@
 
 .xcra-stat-flagged .xcra-stat-number {
     color: #dba617;
+}
+
+.xcra-stat-skipped .xcra-stat-number {
+    color: #646970;
 }
 
 .xcra-stat-error .xcra-stat-number {
