@@ -14,11 +14,16 @@ package-lock.json
 dist/
 release/
 
-# Local staging for the WordPress.org SVN checkout. .gitignore covers it for git, but
-# packaging reads this file instead, so it needs listing here as well or the folder
-# rides along into the distributed zip.
+# Local staging for the WordPress.org SVN checkout. .gitignore covers some of these for
+# git, but packaging reads this file instead, so they need listing here as well or the
+# folders ride along into the distributed zip.
+#
+# svn-trunk/  -> copied into the SVN trunk/  (this is the plugin itself)
+# svn-assets/ -> copied into the SVN assets/ (icon, banner, screenshots; NOT downloaded
+#                with the plugin, which is why they must stay out of the package)
 SVN_Build/
 svn-trunk/
+svn-assets/
 
 # Git
 .git/

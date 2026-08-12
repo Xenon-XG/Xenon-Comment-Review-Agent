@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Xenon Comment Review Agent">
+  <title>Xenon Comment Review Agent</title>
+  <defs>
+    <linearGradient id="xcra-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3582c4"/>
+      <stop offset="1" stop-color="#135e96"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Tile. The blue is the WordPress admin family the plugin's own UI already uses. -->
+  <rect width="256" height="256" rx="56" fill="url(#xcra-bg)"/>
+
+  <!-- Speech bubble: what the plugin acts on. The tail is deliberately large — at the
+       32px sizes this icon gets shown at, a small tail stops reading as a bubble. -->
+  <path d="M66 46h124a30 30 0 0 1 30 30v72a30 30 0 0 1-30 30h-56l-52 36v-36H66a30 30 0 0 1-30-30V76a30 30 0 0 1 30-30z"
+        fill="#ffffff"/>
+
+  <!-- Shield: the comment is vetted before it reaches the site. -->
+  <path d="M128 70l36 13v30c0 23-15 40-36 47-21-7-36-24-36-47V83z" fill="#135e96"/>
+
+  <!-- Approved. -->
+  <path d="M111 113l13 13 24-26" fill="none" stroke="#ffffff" stroke-width="13"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
