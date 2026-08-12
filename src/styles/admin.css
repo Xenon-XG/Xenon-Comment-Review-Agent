@@ -189,8 +189,26 @@
 }
 
 /* Table */
+
+/* A table in the default auto layout treats width:100% as a floor, not a ceiling: the
+   columns are sized from their content, and once that total passes the panel width the
+   table simply grows past it — straight out of the rounded white card it sits in. The
+   audit log has nine columns and hits this first. Scrolling inside this wrapper keeps
+   the table within the card whatever the content and window width turn out to be. */
+.xcra-table-wrap {
+    overflow-x: auto;
+    /* Setting one overflow axis makes the other compute to auto, so the focus ring on an
+       edge checkbox or button would be clipped. The padding gives it room and the equal
+       negative margin takes that room back out of the layout. */
+    margin: -2px;
+    padding: 2px;
+}
+
 .xcra-table {
     width: 100%;
+    /* Squeezing nine columns below this stops being readable, so the wrapper scrolls
+       instead. Above it the table still fills the panel exactly. */
+    min-width: 720px;
     border-collapse: collapse;
     font-size: 13px;
 }
@@ -200,7 +218,6 @@
     padding: 10px 12px;
     font-weight: 600;
     color: #1d2327;
-    white-space: nowrap;
 }
 
 .xcra-table td {
@@ -208,24 +225,23 @@
     vertical-align: top;
 }
 
+/* No max-width or text-overflow here: the auto layout algorithm ignores both on a table
+   cell, so the ellipsis rules that used to sit in these two blocks never did anything.
+   The text is cut to length in the component before it is rendered, and whatever is left
+   wraps. */
 .xcra-comment-cell {
-    max-width: 200px;
-    overflow: hidden;
-    text-overflow: ellipsis;
     color: #50575e;
 }
 
 .xcra-reason-cell {
-    max-width: 160px;
-    overflow: hidden;
-    text-overflow: ellipsis;
     color: #646970;
     font-size: 12px;
     cursor: help;
 }
 
+/* Allowed to break at the space between date and time. Held on one line it put a ~150px
+   floor under this column, which the other eight then had to fit around. */
 .xcra-time-cell {
-    white-space: nowrap;
     color: #646970;
     font-size: 12px;
 }

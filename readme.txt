@@ -156,6 +156,9 @@ The review queue is now only the work still waiting, not a history of everything
   log's retention: clearing the log, or letting entries age out, lowers them
 * Fix "Retry" on a failed item giving only a single further attempt instead of a fresh
   budget of three, because the attempt counter was not reset along with the status
+* Fix the queue and audit log tables growing wider than the panel they sit in and spilling
+  out of it. Wide tables now scroll inside the panel, and the timestamp and header cells
+  are free to wrap instead of holding every other column open
 * Existing completed rows are not deleted on upgrade; they are simply no longer listed,
   and the usual cleanup ages them out
 

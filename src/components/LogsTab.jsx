@@ -198,6 +198,7 @@ export default function LogsTab({ showNotice }) {
             ) : items.length === 0 ? (
                 <div className="xcra-empty">{t('logs.empty')}</div>
             ) : (
+                <div className="xcra-table-wrap">
                 <table className="xcra-table widefat striped">
                     <thead>
                         <tr>
@@ -307,6 +308,7 @@ export default function LogsTab({ showNotice }) {
                         })}
                     </tbody>
                 </table>
+                </div>
             )}
 
             {pages > 1 && (

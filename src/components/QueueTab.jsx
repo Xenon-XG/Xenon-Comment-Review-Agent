@@ -179,6 +179,7 @@ export default function QueueTab({ showNotice }) {
             ) : items.length === 0 ? (
                 <div className="xcra-empty">{t('queue.empty')}</div>
             ) : (
+                <div className="xcra-table-wrap">
                 <table className="xcra-table widefat striped">
                     <thead>
                         <tr>
@@ -240,6 +241,7 @@ export default function QueueTab({ showNotice }) {
                         ))}
                     </tbody>
                 </table>
+                </div>
             )}
 
             {pages > 1 && (
