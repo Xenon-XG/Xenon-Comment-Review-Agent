@@ -87,9 +87,8 @@ Yes. The Audit Log records every decision with the AI's reasoning, the model use
 == Screenshots ==
 
 1. Settings page — Configure AI provider, API key, and system prompt
-2. Queue management — View and manage pending moderation items
-3. Audit log — Review past moderation decisions with detailed reasoning
-4. Statistics dashboard — Track moderation activity and approval rates
+2. Queue management — Review the moderation queue with each decision and its reason
+3. Statistics dashboard — Track approval, rejection, and flag rates at a glance
 
 == External Services ==
 
