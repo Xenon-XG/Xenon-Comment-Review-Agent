@@ -124,6 +124,7 @@ export default function QueueTab({ showNotice }) {
         <div className="xcra-queue-tab">
             <div className="xcra-queue-toolbar">
                 <SelectControl
+                    className="xcra-toolbar-select"
                     value={statusFilter}
                     options={[
                         { label: t('queue.all_status'), value: '' },
@@ -136,6 +137,7 @@ export default function QueueTab({ showNotice }) {
                     __nextHasNoMarginBottom
                 />
                 <SelectControl
+                    className="xcra-toolbar-select"
                     value={String(perPage)}
                     options={[
                         { label: '15 ' + t('queue.per_page'), value: '15' },
@@ -241,11 +243,11 @@ export default function QueueTab({ showNotice }) {
                                 <td className="xcra-time-cell">{item.created_at || '—'}</td>
                                 <td className="xcra-actions-cell">
                                     {(item.status === 'error' || item.status === 'completed') && (
-                                        <Button variant="link" onClick={() => handleRetry(item.id)}>
+                                        <Button variant="link" className="xcra-row-action" onClick={() => handleRetry(item.id)}>
                                             {t('queue.retry')}
                                         </Button>
                                     )}
-                                    <Button variant="link" isDestructive onClick={() => handleDelete(item.id)}>
+                                    <Button variant="link" isDestructive className="xcra-row-action" onClick={() => handleDelete(item.id)}>
                                         {t('queue.delete')}
                                     </Button>
                                 </td>

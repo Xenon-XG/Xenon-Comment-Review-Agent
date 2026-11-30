@@ -118,13 +118,14 @@ class PromptGuard
         $settings = get_option('xcra_settings', []);
         $raw = $settings['injection_patterns'] ?? '';
 
-        if (!is_string($raw) || trim($raw) === '') {
+        if (!is_string($raw) || $raw === '') {
             return [];
         }
 
         $needles = [];
         foreach (preg_split('/\r\n|\r|\n/', $raw) as $line) {
-            $line = trim($line);
+            // Match PHP 8.6's whitespace handling for previously stored options.
+            $line = trim($line, " \t\n\r\0\v\f");
             if ($line === '' || strpos($line, '#') === 0) {
                 continue;
             }

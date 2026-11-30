@@ -1,5 +1,5 @@
 import { useState, useCallback } from '@wordpress/element';
-import { TabPanel, Notice, Button } from '@wordpress/components';
+import { TabPanel, Notice } from '@wordpress/components';
 import SettingsTab from './SettingsTab';
 import QueueTab from './QueueTab';
 import LogsTab from './LogsTab';

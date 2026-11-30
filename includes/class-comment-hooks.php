@@ -26,6 +26,7 @@ class CommentHooks
     {
         // Hook into new comment submission
         add_action('comment_post', [$this, 'on_comment_post'], 10, 3);
+        add_action('rest_insert_comment', [$this, 'on_rest_insert_comment'], 10, 3);
 
         // Add AI moderation status column to comments list
         add_filter('manage_edit-comments_columns', [$this, 'add_columns']);
@@ -81,6 +82,25 @@ class CommentHooks
         // Add to moderation queue
         $queue = ModerationQueue::get_instance();
         $queue->enqueue($comment_id);
+    }
+
+    /**
+     * Queue new public comments after the REST controller has applied their status.
+     */
+    public function on_rest_insert_comment(\WP_Comment $comment, \WP_REST_Request $request, bool $creating): void
+    {
+        // Core stores editor Notes and reactions as separate comment types.
+        if (!$creating || !in_array($comment->comment_type, ['', 'comment'], true)) {
+            return;
+        }
+
+        if (!in_array($comment->comment_approved, [0, '0', 1, '1'], true)) {
+            return;
+        }
+
+        $this->on_comment_post((int) $comment->comment_ID, $comment->comment_approved, [
+            'user_id' => (int) $comment->user_id,
+        ]);
     }
 
     /**

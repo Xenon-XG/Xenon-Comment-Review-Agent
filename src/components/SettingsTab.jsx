@@ -76,9 +76,10 @@ export default function SettingsTab({ initialSettings, onSaved, providers, defau
     return (
         <div className="xcra-settings-tab">
             <Card className="xcra-card">
-                <CardHeader><h2>{t('settings.enable_title')}</h2></CardHeader>
-                <CardBody>
+                <CardHeader className="xcra-card-header"><h2>{t('settings.enable_title')}</h2></CardHeader>
+                <CardBody className="xcra-card-body xcra-settings-card-body">
                     <ToggleControl
+                        __nextHasNoMarginBottom
                         label={t('settings.enable_label')}
                         help={settings.enabled ? t('settings.enable_help_on') : t('settings.enable_help_off')}
                         checked={settings.enabled}
@@ -88,15 +89,17 @@ export default function SettingsTab({ initialSettings, onSaved, providers, defau
             </Card>
 
             <Card className="xcra-card">
-                <CardHeader><h2>{t('settings.ai_config_title')}</h2></CardHeader>
-                <CardBody>
+                <CardHeader className="xcra-card-header"><h2>{t('settings.ai_config_title')}</h2></CardHeader>
+                <CardBody className="xcra-card-body xcra-settings-card-body">
                     <SelectControl
+                        __nextHasNoMarginBottom
                         label={t('settings.provider')}
                         value={settings.ai_provider}
                         options={providers?.map(p => ({ label: p.name, value: p.id })) || []}
                         onChange={(val) => updateSetting('ai_provider', val)}
                     />
                     <TextControl
+                        __nextHasNoMarginBottom
                         label={t('settings.model')}
                         value={settings.ai_model || ''}
                         placeholder="gpt-4o-mini"
@@ -105,6 +108,7 @@ export default function SettingsTab({ initialSettings, onSaved, providers, defau
                     />
                     <div className="xcra-api-key-field">
                         <TextControl
+                            __nextHasNoMarginBottom
                             label="API Key"
                             type="password"
                             value={newApiKey}
@@ -114,6 +118,7 @@ export default function SettingsTab({ initialSettings, onSaved, providers, defau
                         />
                     </div>
                     <TextControl
+                        __nextHasNoMarginBottom
                         label={t('settings.base_url')}
                         value={settings.api_base_url || ''}
                         placeholder="https://api.openai.com/v1"
@@ -130,27 +135,31 @@ export default function SettingsTab({ initialSettings, onSaved, providers, defau
             </Card>
 
             <Card className="xcra-card">
-                <CardHeader><h2>{t('settings.moderation_title')}</h2></CardHeader>
-                <CardBody>
+                <CardHeader className="xcra-card-header"><h2>{t('settings.moderation_title')}</h2></CardHeader>
+                <CardBody className="xcra-card-body xcra-settings-card-body">
                     <ToggleControl
+                        __nextHasNoMarginBottom
                         label={t('settings.skip_admins')}
                         help={t('settings.skip_admins_help')}
                         checked={settings.skip_admins}
                         onChange={(val) => updateSetting('skip_admins', val)}
                     />
                     <ToggleControl
+                        __nextHasNoMarginBottom
                         label={t('settings.moderate_approved')}
                         help={t('settings.moderate_approved_help')}
                         checked={settings.auto_queue_approved}
                         onChange={(val) => updateSetting('auto_queue_approved', val)}
                     />
                     <ToggleControl
+                        __nextHasNoMarginBottom
                         label={t('settings.enable_audit_log')}
                         help={t('settings.enable_audit_log_help')}
                         checked={settings.audit_log_enabled}
                         onChange={(val) => updateSetting('audit_log_enabled', val)}
                     />
                     <TextControl
+                        __nextHasNoMarginBottom
                         label={t('settings.cleanup_days')}
                         type="number"
                         value={settings.cleanup_days}
@@ -159,6 +168,7 @@ export default function SettingsTab({ initialSettings, onSaved, providers, defau
                         help={t('settings.cleanup_days_help')}
                     />
                     <TextControl
+                        __nextHasNoMarginBottom
                         label={t('settings.cron_interval')}
                         type="number"
                         value={settings.cron_interval || 1}
@@ -170,16 +180,18 @@ export default function SettingsTab({ initialSettings, onSaved, providers, defau
             </Card>
 
             <Card className="xcra-card">
-                <CardHeader><h2>{t('settings.injection_title')}</h2></CardHeader>
-                <CardBody>
+                <CardHeader className="xcra-card-header"><h2>{t('settings.injection_title')}</h2></CardHeader>
+                <CardBody className="xcra-card-body xcra-settings-card-body">
                     <p className="xcra-injection-intro">{t('settings.injection_intro')}</p>
                     <ToggleControl
+                        __nextHasNoMarginBottom
                         label={t('settings.injection_block')}
                         help={t('settings.injection_block_help')}
                         checked={settings.injection_block}
                         onChange={(val) => updateSetting('injection_block', val)}
                     />
                     <TextareaControl
+                        __nextHasNoMarginBottom
                         label={t('settings.injection_patterns')}
                         value={settings.injection_patterns || ''}
                         onChange={(val) => updateSetting('injection_patterns', val)}
@@ -191,9 +203,10 @@ export default function SettingsTab({ initialSettings, onSaved, providers, defau
             </Card>
 
             <Card className="xcra-card">
-                <CardHeader><h2>{t('settings.prompt_title')}</h2></CardHeader>
-                <CardBody>
+                <CardHeader className="xcra-card-header"><h2>{t('settings.prompt_title')}</h2></CardHeader>
+                <CardBody className="xcra-card-body xcra-settings-card-body">
                     <TextareaControl
+                        __nextHasNoMarginBottom
                         value={settings.system_prompt || defaultSystemPrompt || ''}
                         onChange={(val) => updateSetting('system_prompt', val)}
                         rows={12}

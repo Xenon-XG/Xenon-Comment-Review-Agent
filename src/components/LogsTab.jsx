@@ -117,6 +117,7 @@ export default function LogsTab({ showNotice }) {
         <div className="xcra-logs-tab">
             <div className="xcra-queue-toolbar">
                 <SelectControl
+                    className="xcra-toolbar-select"
                     value={actionFilter}
                     options={[
                         { label: t('logs.all_actions'), value: '' },
@@ -129,6 +130,7 @@ export default function LogsTab({ showNotice }) {
                     __nextHasNoMarginBottom
                 />
                 <SelectControl
+                    className="xcra-toolbar-select"
                     value={String(perPage)}
                     options={[
                         { label: '20 ' + t('queue.per_page'), value: '20' },

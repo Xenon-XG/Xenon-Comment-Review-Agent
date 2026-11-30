@@ -10,10 +10,10 @@ export default function AboutTab() {
         <div className="xcra-about-tab">
             {/* License Section */}
             <Card className="xcra-card">
-                <CardHeader>
+                <CardHeader className="xcra-card-header">
                     <h2 className="xcra-card-title">{t('about.license_title')}</h2>
                 </CardHeader>
-                <CardBody>
+                <CardBody className="xcra-card-body">
                     <ol className="xcra-about-list">
                         <li>{t('about.license_1')}</li>
                         <li>{t('about.license_2')}</li>
@@ -23,10 +23,10 @@ export default function AboutTab() {
 
             {/* Usage Notes */}
             <Card className="xcra-card">
-                <CardHeader>
+                <CardHeader className="xcra-card-header">
                     <h2 className="xcra-card-title">{t('about.usage_title')}</h2>
                 </CardHeader>
-                <CardBody>
+                <CardBody className="xcra-card-body">
                     <ol className="xcra-about-list">
                         <li>{t('about.usage_1')}</li>
                         <li>{t('about.usage_2')}</li>
@@ -38,10 +38,10 @@ export default function AboutTab() {
 
             {/* Plugin Info Table */}
             <Card className="xcra-card">
-                <CardHeader>
+                <CardHeader className="xcra-card-header">
                     <h2 className="xcra-card-title">{t('about.info_title')}</h2>
                 </CardHeader>
-                <CardBody>
+                <CardBody className="xcra-card-body">
                     <table className="xcra-about-table">
                         <tbody>
                             <tr>
@@ -75,10 +75,10 @@ export default function AboutTab() {
 
             {/* GitHub Link */}
             <Card className="xcra-card">
-                <CardHeader>
+                <CardHeader className="xcra-card-header">
                     <h2 className="xcra-card-title">{t('about.links_title')}</h2>
                 </CardHeader>
-                <CardBody>
+                <CardBody className="xcra-card-body">
                     <div className="xcra-about-links">
                         <ExternalLink href="https://github.com/Xenon-XG/Xenon-Comment-Review-Agent">
                             GitHub — Xenon-XG/Xenon-Comment-Review-Agent

@@ -37,7 +37,14 @@ class QueueProcessor
         // by ModerationQueue::request_immediate_run() share the same worker.
         add_action('xcra_process_queue', [$this, 'process']);
         add_action('xcra_process_queue_now', [$this, 'process']);
+        add_action('xcra_cleanup', [$this, 'cleanup']);
 
+        // wp_schedule_event() evaluates the translated cron schedules.
+        add_action('init', [$this, 'sync_cron_schedule']);
+    }
+
+    public function sync_cron_schedule(): void
+    {
         $settings = get_option('xcra_settings', []);
 
         // Nothing is queued while moderation is off, so scheduling a recurring sweep for
@@ -68,7 +75,6 @@ class QueueProcessor
 
         // Cleanup runs regardless: rows from a period when the plugin was enabled still
         // age out, and twicedaily is negligible next to the queue sweep.
-        add_action('xcra_cleanup', [$this, 'cleanup']);
         if (!wp_next_scheduled('xcra_cleanup')) {
             wp_schedule_event(time(), 'twicedaily', 'xcra_cleanup');
         }

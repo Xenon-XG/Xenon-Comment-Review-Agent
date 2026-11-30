@@ -43,7 +43,7 @@
 }
 
 /* Tab Panel */
-.xcra-tab-panel .components-tab-panel__tabs {
+.xcra-tab-panel > [role="tablist"] {
     background: #fff;
     border: 1px solid #e0e0e0;
     border-radius: 8px 8px 0 0;
@@ -52,7 +52,7 @@
     margin-bottom: 0;
 }
 
-.xcra-tab-panel .components-tab-panel__tabs button {
+.xcra-tab-panel .xcra-tab {
     padding: 12px 20px;
     font-size: 14px;
     font-weight: 500;
@@ -61,16 +61,16 @@
     transition: all 0.2s;
 }
 
-.xcra-tab-panel .components-tab-panel__tabs button:hover {
+.xcra-tab-panel .xcra-tab:hover {
     color: #2271b1;
 }
 
-.xcra-tab-panel .components-tab-panel__tabs button.is-active {
+.xcra-tab-panel .xcra-tab[aria-selected="true"] {
     color: #2271b1;
     border-bottom-color: #2271b1;
 }
 
-.xcra-tab-panel .components-tab-panel__tab-content {
+.xcra-tab-panel > [role="tabpanel"] {
     background: #fff;
     border: 1px solid #e0e0e0;
     border-top: none;
@@ -86,19 +86,19 @@
     box-shadow: none !important;
 }
 
-.xcra-card .components-card__header {
+.xcra-card .xcra-card-header {
     border-bottom: 1px solid #f0f0f0;
     padding: 16px 20px;
 }
 
-.xcra-card .components-card__header h2 {
+.xcra-card .xcra-card-header h2 {
     margin: 0;
     font-size: 15px;
     font-weight: 600;
     color: #1d2327;
 }
 
-.xcra-card .components-card__body {
+.xcra-card .xcra-card-body {
     padding: 20px;
 }
 
@@ -137,12 +137,8 @@
 }
 
 /* Form controls spacing */
-.xcra-card .components-toggle-control {
-    margin-bottom: 16px;
-}
-
-.xcra-card .components-base-control {
-    margin-bottom: 16px;
+.xcra-settings-card-body > * + * {
+    margin-block-start: 16px;
 }
 
 /* Button groups */
@@ -175,7 +171,7 @@
     flex-wrap: wrap;
 }
 
-.xcra-queue-toolbar .components-select-control {
+.xcra-queue-toolbar .xcra-toolbar-select {
     min-width: 140px;
 }
 
@@ -234,7 +230,7 @@
     white-space: nowrap;
 }
 
-.xcra-actions-cell .components-button {
+.xcra-actions-cell .xcra-row-action {
     margin-right: 4px;
     font-size: 12px;
 }
@@ -579,7 +575,7 @@
     margin: 0;
 }
 
-.xcra-goto-btn.components-button {
+.xcra-app .xcra-goto-btn {
     min-width: 36px;
     height: 30px;
     padding: 0 8px;

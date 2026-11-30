@@ -60,6 +60,13 @@ class RestAPI
             'methods' => 'GET',
             'callback' => [$this, 'get_queue'],
             'permission_callback' => [$this, 'check_permission'],
+            'args' => [
+                'status' => [
+                    'type' => 'string',
+                    'default' => '',
+                    'validate_callback' => 'rest_validate_request_arg',
+                ],
+            ],
         ]);
 
         register_rest_route($namespace, '/queue/retry/(?P<id>\d+)', [

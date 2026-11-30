@@ -229,7 +229,8 @@ class ModerationAgent
         // An empty string means "use the built-in prompt" (the settings UI stores ''
         // when the user clicks "restore default"), so ?? is not enough here.
         $system_prompt = $settings['system_prompt'] ?? '';
-        if (trim($system_prompt) === '') {
+        // Treat form feed as whitespace on PHP versions before 8.6 as well.
+        if (trim($system_prompt, " \t\n\r\0\v\f") === '') {
             $system_prompt = $this->get_default_system_prompt();
         }
 
