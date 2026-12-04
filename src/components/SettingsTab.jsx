@@ -7,16 +7,13 @@ import {
 import apiFetch from '@wordpress/api-fetch';
 import { useLang } from '../i18n';
 
-export default function SettingsTab({ initialSettings, onSaved, providers, defaultSystemPrompt, showNotice }) {
+export default function SettingsTab({ settings, setSettings, newApiKey, setNewApiKey, saving, setSaving, dirty, onSaved, providers, defaultSystemPrompt, showNotice }) {
     const { t } = useLang();
-    const [settings, setSettings] = useState(initialSettings || {});
-    const [saving, setSaving] = useState(false);
     const [testing, setTesting] = useState(false);
-    const [newApiKey, setNewApiKey] = useState('');
 
     const updateSetting = useCallback((key, value) => {
         setSettings(prev => ({ ...prev, [key]: value }));
-    }, []);
+    }, [setSettings]);
 
     const handleSave = async () => {
         setSaving(true);
@@ -29,6 +26,9 @@ export default function SettingsTab({ initialSettings, onSaved, providers, defau
             }
             delete payload.api_key_masked;
             delete payload.api_key_set;
+            // The header persists language changes independently of this form.
+            delete payload.ui_language;
+            delete payload.ui_language_name;
 
             const result = await apiFetch({
                 path: '/xcra/v1/settings',
@@ -74,7 +74,7 @@ export default function SettingsTab({ initialSettings, onSaved, providers, defau
     };
 
     return (
-        <div className="xcra-settings-tab">
+        <fieldset disabled={saving} className="xcra-settings-tab">
             <Card className="xcra-card">
                 <CardHeader className="xcra-card-header"><h2>{t('settings.enable_title')}</h2></CardHeader>
                 <CardBody className="xcra-card-body xcra-settings-card-body">
@@ -219,11 +219,12 @@ export default function SettingsTab({ initialSettings, onSaved, providers, defau
             </Card>
 
             <div className="xcra-save-bar">
-                <Button variant="primary" onClick={handleSave} disabled={saving} className="xcra-save-btn">
+                <span role="status">{dirty ? t('settings.unsaved') : ''}</span>
+                <Button variant="primary" onClick={handleSave} disabled={saving || !dirty} className="xcra-save-btn">
                     {saving && <Spinner />}
-                    {t('settings.save')}
+                    {saving ? t('settings.saving') : t('settings.save')}
                 </Button>
             </div>
-        </div>
+        </fieldset>
     );
 }

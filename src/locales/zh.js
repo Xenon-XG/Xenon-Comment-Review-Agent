@@ -2,6 +2,17 @@
  * Chinese (中文) translations
  */
 export default {
+    'app.language': '界面语言',
+    'list.load_error': '记录加载失败。',
+    'list.select_page': '选择本页全部记录',
+    'list.select_record': '选择第 %d 号记录',
+    'list.go': '跳转',
+    'queue.confirm_remove': '从审核队列中移除这条记录？对应的 WordPress 评论会保留。',
+    'queue.removed': '已移除队列记录。',
+    'queue.details': '审核详情',
+    'settings.unsaved': '有未保存的更改',
+    'settings.saving': '正在保存…',
+
     // App
     'app.title': 'Xenon Comment Review Agent',
     'app.tabs.settings': '基础设置',
