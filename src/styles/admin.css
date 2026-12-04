@@ -580,3 +580,94 @@
     height: 30px;
     padding: 0 8px;
 }
+.xcra-settings-tab {
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    border: 0;
+}
+
+.xcra-save-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: #fff;
+    box-shadow: 0 -3px 12px rgba(29, 35, 39, .06);
+}
+
+.xcra-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid #dcdcde;
+    border-radius: 6px;
+}
+
+.xcra-table-scroll .xcra-table {
+    min-width: 680px;
+    border: 0;
+    box-shadow: none;
+}
+
+.xcra-table th {
+    background: #f6f7f7;
+}
+
+.xcra-app .xcra-comment-preview {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: start;
+}
+
+.xcra-comment-cell small {
+    display: block;
+    margin-top: 4px;
+    color: #50575e;
+    overflow-wrap: anywhere;
+}
+
+.xcra-record-detail {
+    width: min(480px, 100%);
+    margin: 0;
+}
+
+.xcra-record-detail div + div {
+    border-top: 1px solid #dcdcde;
+    margin-top: 12px;
+    padding-top: 12px;
+}
+
+.xcra-record-detail dt {
+    font-weight: 600;
+}
+
+.xcra-record-detail dd {
+    margin: 4px 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 782px) {
+    .xcra-header, .xcra-title, .xcra-pagination, .xcra-batch-bar {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .xcra-tab-panel > [role="tablist"] {
+        overflow-x: auto;
+    }
+
+    .xcra-tab-panel .xcra-tab {
+        flex-shrink: 0;
+        padding-inline: 12px;
+    }
+
+    .xcra-tab-panel > [role="tabpanel"] {
+        padding: 12px;
+    }
+}
