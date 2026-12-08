@@ -4,7 +4,7 @@ Tags: comments, moderation, ai, spam, openai
 Requires at least: 6.6
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.3
+Stable tag: 1.2.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -128,6 +128,12 @@ To build from source:
 2. Run `npm run build`
 
 == Changelog ==
+
+= 1.2.4 =
+
+* Queue eligible comments created through the WordPress REST API without including editor notes or reactions.
+* Validate the moderation queue status filter and update admin styles for WordPress 7.2's component changes.
+* Make prompt whitespace handling consistent across PHP versions and defer cron scheduling until WordPress initialization.
 
 = 1.2.3 =
 
