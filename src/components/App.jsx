@@ -1,4 +1,4 @@
-import { useState, useCallback } from '@wordpress/element';
+import { useState, useCallback, useEffect } from '@wordpress/element';
 import { TabPanel, Notice } from '@wordpress/components';
 import SettingsTab from './SettingsTab';
 import QueueTab from './QueueTab';
@@ -11,18 +11,21 @@ const { settings: bootSettings, providers, defaultSystemPrompt, wpModerationEnab
 
 function AppInner() {
     const [globalNotice, setGlobalNotice] = useState(null);
-    // Held here rather than read from module scope inside SettingsTab: TabPanel unmounts
-    // the inactive tab, so SettingsTab is remounted on every tab switch and would
-    // otherwise re-seed itself from the page-load snapshot. Switching away and back after
-    // a save then showed stale values, and the next save wrote those stale values over
-    // what had just been stored.
-    const [settings, setSettings] = useState(() => bootSettings || {});
+    const [savedSettings, setSavedSettings] = useState(() => bootSettings || {});
+    const [settings, setSettings] = useState(savedSettings);
+    const [newApiKey, setNewApiKey] = useState('');
+    const [saving, setSaving] = useState(false);
     const { lang, changeLang, langOptions, t } = useLang();
 
     const showNotice = useCallback((message, type = 'success') => {
         setGlobalNotice({ message, type });
-        setTimeout(() => setGlobalNotice(null), 4000);
     }, []);
+
+    useEffect(() => {
+        if (globalNotice?.type !== 'success') return;
+        const timer = setTimeout(() => setGlobalNotice(null), 4000);
+        return () => clearTimeout(timer);
+    }, [globalNotice]);
 
     const tabs = [
         { name: 'settings', title: t('app.tabs.settings'), className: 'xcra-tab' },
@@ -42,6 +45,7 @@ function AppInner() {
                 </h1>
                 <select
                     className="xcra-lang-select"
+                    aria-label={t('app.language')}
                     value={lang}
                     onChange={(e) => changeLang(e.target.value)}
                 >
@@ -78,8 +82,14 @@ function AppInner() {
                         case 'settings':
                             return (
                                 <SettingsTab
-                                    initialSettings={settings}
-                                    onSaved={setSettings}
+                                    settings={settings}
+                                    setSettings={setSettings}
+                                    newApiKey={newApiKey}
+                                    setNewApiKey={setNewApiKey}
+                                    saving={saving}
+                                    setSaving={setSaving}
+                                    dirty={Boolean(newApiKey) || Object.keys(settings).some(key => settings[key] !== savedSettings[key])}
+                                    onSaved={setSavedSettings}
                                     providers={providers}
                                     defaultSystemPrompt={defaultSystemPrompt}
                                     showNotice={showNotice}

@@ -5,6 +5,17 @@
  * and register it in ./index.js
  */
 export default {
+    'app.language': 'Interface language',
+    'list.load_error': 'Could not load records.',
+    'list.select_page': 'Select all records on this page',
+    'list.select_record': 'Select record #%d',
+    'list.go': 'Go',
+    'queue.confirm_remove': 'Remove this record from the review queue? The WordPress comment will be kept.',
+    'queue.removed': 'Queue record removed.',
+    'queue.details': 'Review details',
+    'settings.unsaved': 'Unsaved changes',
+    'settings.saving': 'Saving…',
+
     // App
     'app.title': 'Xenon Comment Review Agent',
     'app.tabs.settings': 'Settings',

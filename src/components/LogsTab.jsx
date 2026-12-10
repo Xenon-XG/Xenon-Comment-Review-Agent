@@ -1,20 +1,16 @@
-import { useState, useEffect, useCallback } from '@wordpress/element';
+import { Fragment, useState } from '@wordpress/element';
 import { Button, Spinner, SelectControl } from '@wordpress/components';
+import usePagedRecords from './usePagedRecords';
 import apiFetch from '@wordpress/api-fetch';
 import { useLang } from '../i18n';
 
 export default function LogsTab({ showNotice }) {
     const { t } = useLang();
-    const [items, setItems] = useState([]);
-    const [total, setTotal] = useState(0);
     const [page, setPage] = useState(1);
-    const [pages, setPages] = useState(1);
     const [perPage, setPerPage] = useState(20);
     const [actionFilter, setActionFilter] = useState('');
-    const [loading, setLoading] = useState(false);
     const [clearing, setClearing] = useState(false);
     const [expandedId, setExpandedId] = useState(null);
-    const [selectedIds, setSelectedIds] = useState([]);
     const [batchLoading, setBatchLoading] = useState(false);
     const [jumpPage, setJumpPage] = useState('');
 
@@ -24,30 +20,10 @@ export default function LogsTab({ showNotice }) {
         flag: { text: '⚠️ ' + t('logs.flagged'), className: 'xcra-result-flagged' },
     };
 
-    const fetchLogs = useCallback(async () => {
-        setLoading(true);
-        setSelectedIds([]);
-        try {
-            const params = new URLSearchParams({ page, per_page: perPage });
-            // The injection view is a sentinel value in the same select rather than a
-            // second control: it filters on a different column, but to the user it is
-            // just one more way to narrow the list.
-            if (actionFilter === '__injection__') {
-                params.append('has_injection', '1');
-            } else if (actionFilter) {
-                params.append('action', actionFilter);
-            }
-            const res = await apiFetch({ path: `/xcra/v1/logs?${params}` });
-            setItems(res.items || []);
-            setTotal(res.total || 0);
-            setPages(res.pages || 1);
-        } catch (err) {
-            console.error('Failed to fetch logs:', err);
-        }
-        setLoading(false);
-    }, [page, perPage, actionFilter]);
-
-    useEffect(() => { fetchLogs(); }, [fetchLogs]);
+    const { items, total, pages, loading, error, refresh, selectedIds, setSelectedIds } = usePagedRecords(
+        'logs', page, setPage, perPage, actionFilter === '__injection__' ? 'has_injection' : 'action',
+        actionFilter === '__injection__' ? '1' : actionFilter
+    );
 
     const handleClearAll = async () => {
         if (!window.confirm(t('logs.clear_confirm'))) return;
@@ -56,7 +32,7 @@ export default function LogsTab({ showNotice }) {
             await apiFetch({ path: '/xcra/v1/logs/clear', method: 'DELETE' });
             showNotice(t('logs.cleared'), 'success');
             setPage(1);
-            fetchLogs();
+            refresh();
         } catch (err) {
             showNotice(err.message || t('logs.clear_failed'), 'error');
         }
@@ -74,7 +50,7 @@ export default function LogsTab({ showNotice }) {
                 data: { ids: selectedIds },
             });
             showNotice(res.message);
-            fetchLogs();
+            refresh();
         } catch (err) {
             showNotice(err.message || t('batch.failed'), 'error');
         }
@@ -118,6 +94,7 @@ export default function LogsTab({ showNotice }) {
             <div className="xcra-queue-toolbar">
                 <SelectControl
                     className="xcra-toolbar-select"
+                    aria-label={t('logs.all_actions')}
                     value={actionFilter}
                     options={[
                         { label: t('logs.all_actions'), value: '' },
@@ -131,6 +108,7 @@ export default function LogsTab({ showNotice }) {
                 />
                 <SelectControl
                     className="xcra-toolbar-select"
+                    aria-label={t('queue.per_page')}
                     value={String(perPage)}
                     options={[
                         { label: '20 ' + t('queue.per_page'), value: '20' },
@@ -140,15 +118,15 @@ export default function LogsTab({ showNotice }) {
                     onChange={(val) => { setPerPage(Number(val)); setPage(1); }}
                     __nextHasNoMarginBottom
                 />
-                <span className="xcra-queue-count">{total} {t('queue.records')}</span>
-                <Button variant="tertiary" onClick={fetchLogs} disabled={loading}>
+                {!loading && error === null && <span className="xcra-queue-count">{total} {t('queue.records')}</span>}
+                <Button variant="tertiary" onClick={refresh} disabled={loading}>
                     {t('queue.refresh')}
                 </Button>
                 <Button
                     variant="secondary"
                     isDestructive
                     onClick={handleClearAll}
-                    disabled={clearing || total === 0}
+                    disabled={clearing || loading || error !== null || total === 0}
                     className="xcra-clear-logs-btn"
                 >
                     {clearing && <Spinner />}
@@ -176,115 +154,124 @@ export default function LogsTab({ showNotice }) {
 
             {loading ? (
                 <div className="xcra-loading"><Spinner /></div>
+            ) : error !== null ? (
+                <div className="xcra-empty" role="alert">
+                    <p>{error || t('list.load_error')}</p>
+                    <Button variant="secondary" onClick={refresh}>{t('queue.refresh')}</Button>
+                </div>
             ) : items.length === 0 ? (
                 <div className="xcra-empty">{t('logs.empty')}</div>
             ) : (
-                <table className="xcra-table widefat striped">
-                    <thead>
-                        <tr>
-                            <th className="xcra-col-check">
-                                <input
-                                    type="checkbox"
-                                    checked={selectedIds.length === items.length && items.length > 0}
-                                    onChange={toggleSelectAll}
-                                />
-                            </th>
-                            <th>{t('logs.col_content')}</th>
-                            <th>{t('queue.col_author')}</th>
-                            <th>{t('queue.col_post')}</th>
-                            <th>{t('queue.col_actions')}</th>
-                            <th>{t('logs.col_reason')}</th>
-                            <th>{t('logs.col_model')}</th>
-                            <th>{t('queue.col_time')}</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {items.map((item) => {
-                            const isExpanded = expandedId === item.id;
-                            const usage = parseTokenUsage(item.token_usage);
-                            return (
-                                <>
-                                    <tr key={item.id} className={`${isExpanded ? 'xcra-row-expanded' : ''} ${selectedIds.includes(item.id) ? 'xcra-row-selected' : ''}`}>
-                                        <td className="xcra-col-check">
-                                            <input
-                                                type="checkbox"
-                                                checked={selectedIds.includes(item.id)}
-                                                onChange={() => toggleSelectItem(item.id)}
-                                            />
-                                        </td>
-                                        <td className="xcra-comment-cell">
-                                            {item.comment_content
-                                                ? item.comment_content.substring(0, 60) + (item.comment_content.length > 60 ? '...' : '')
-                                                : <em>{t('queue.comment_deleted')}</em>
-                                            }
-                                        </td>
-                                        <td>{item.comment_author || '—'}</td>
-                                        <td>{item.post_title ? item.post_title.substring(0, 30) : '—'}</td>
-                                        <td>
-                                            <span className={ACTION_LABELS[item.action]?.className || ''}>
-                                                {ACTION_LABELS[item.action]?.text || item.action}
-                                            </span>
-                                            {item.injection && (
-                                                <span
-                                                    className="xcra-injection-badge"
-                                                    title={t('logs.injection_signals') + item.injection}
-                                                >
-                                                    🛡️ {t('logs.injection_short')}
+                <div className="xcra-table-scroll" role="region" aria-label={t('app.tabs.logs')} tabIndex={0}>
+                    <table className="xcra-table widefat striped">
+                        <thead>
+                            <tr>
+                                <th className="xcra-col-check">
+                                    <input
+                                        type="checkbox"
+                                        aria-label={t('list.select_page')}
+                                        checked={selectedIds.length === items.length && items.length > 0}
+                                        onChange={toggleSelectAll}
+                                    />
+                                </th>
+                                <th>{t('logs.col_content')}</th>
+                                <th>{t('queue.col_author')}</th>
+                                <th>{t('queue.col_post')}</th>
+                                <th>{t('queue.col_actions')}</th>
+                                <th>{t('logs.col_reason')}</th>
+                                <th>{t('logs.col_model')}</th>
+                                <th>{t('queue.col_time')}</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {items.map((item) => {
+                                const isExpanded = expandedId === item.id;
+                                const usage = parseTokenUsage(item.token_usage);
+                                return (
+                                    <Fragment key={item.id}>
+                                        <tr className={`${isExpanded ? 'xcra-row-expanded' : ''} ${selectedIds.includes(item.id) ? 'xcra-row-selected' : ''}`}>
+                                            <td className="xcra-col-check">
+                                                <input
+                                                    type="checkbox"
+                                                    aria-label={t('list.select_record').replace('%d', item.id)}
+                                                    checked={selectedIds.includes(item.id)}
+                                                    onChange={() => toggleSelectItem(item.id)}
+                                                />
+                                            </td>
+                                            <td className="xcra-comment-cell">
+                                                {item.comment_content
+                                                    ? item.comment_content.substring(0, 60) + (item.comment_content.length > 60 ? '...' : '')
+                                                    : <em>{t('queue.comment_deleted')}</em>
+                                                }
+                                            </td>
+                                            <td>{item.comment_author || '—'}</td>
+                                            <td>{item.post_title ? item.post_title.substring(0, 30) : '—'}</td>
+                                            <td>
+                                                <span className={ACTION_LABELS[item.action]?.className || ''}>
+                                                    {ACTION_LABELS[item.action]?.text || item.action}
                                                 </span>
-                                            )}
-                                        </td>
-                                        <td className="xcra-reason-cell" title={item.reason || ''}>
-                                            {item.reason ? item.reason.substring(0, 50) + (item.reason.length > 50 ? '...' : '') : '—'}
-                                        </td>
-                                        <td>{item.ai_model || '—'}</td>
-                                        <td className="xcra-time-cell">{item.created_at || '—'}</td>
-                                        <td>
-                                            <Button variant="link" onClick={() => toggleExpand(item.id)}>
-                                                {isExpanded ? t('logs.collapse') : t('logs.detail')}
-                                            </Button>
-                                        </td>
-                                    </tr>
-                                    {isExpanded && (
-                                        <tr key={`${item.id}-detail`} className="xcra-detail-row">
-                                            <td colSpan={9}>
-                                                <div className="xcra-detail-content">
-                                                    <div className="xcra-detail-section">
-                                                        <strong>{t('logs.full_content')}:</strong>
-                                                        <p>{item.comment_content || '—'}</p>
-                                                    </div>
-                                                    <div className="xcra-detail-section">
-                                                        <strong>{t('logs.full_reason')}:</strong>
-                                                        <p>{item.reason || '—'}</p>
-                                                    </div>
-                                                    {item.injection && (
-                                                        <div className="xcra-detail-section xcra-detail-injection">
-                                                            <strong>🛡️ {t('logs.injection_detail')}:</strong>
-                                                            <p><code>{item.injection}</code></p>
-                                                        </div>
-                                                    )}
-                                                    <div className="xcra-detail-row-meta">
-                                                        <span><strong>{t('logs.provider')}:</strong> {item.ai_provider || '—'}</span>
-                                                        <span><strong>{t('logs.col_model')}:</strong> {item.ai_model || '—'}</span>
-                                                        {usage && (
-                                                            <span>
-                                                                <strong>{t('logs.token_usage')}:</strong>{' '}
-                                                                {usage.prompt_tokens || 0} + {usage.completion_tokens || 0} = {usage.total_tokens || 0}
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </div>
+                                                {item.injection && (
+                                                    <span
+                                                        className="xcra-injection-badge"
+                                                        title={t('logs.injection_signals') + item.injection}
+                                                    >
+                                                        🛡️ {t('logs.injection_short')}
+                                                    </span>
+                                                )}
+                                            </td>
+                                            <td className="xcra-reason-cell" title={item.reason || ''}>
+                                                {item.reason ? item.reason.substring(0, 50) + (item.reason.length > 50 ? '...' : '') : '—'}
+                                            </td>
+                                            <td>{item.ai_model || '—'}</td>
+                                            <td className="xcra-time-cell">{item.created_at || '—'}</td>
+                                            <td>
+                                                <Button variant="link" aria-expanded={isExpanded} onClick={() => toggleExpand(item.id)}>
+                                                    {isExpanded ? t('logs.collapse') : t('logs.detail')}
+                                                </Button>
                                             </td>
                                         </tr>
-                                    )}
-                                </>
-                            );
-                        })}
-                    </tbody>
-                </table>
+                                        {isExpanded && (
+                                            <tr key={`${item.id}-detail`} className="xcra-detail-row">
+                                                <td colSpan={9}>
+                                                    <div className="xcra-detail-content">
+                                                        <div className="xcra-detail-section">
+                                                            <strong>{t('logs.full_content')}:</strong>
+                                                            <p>{item.comment_content || '—'}</p>
+                                                        </div>
+                                                        <div className="xcra-detail-section">
+                                                            <strong>{t('logs.full_reason')}:</strong>
+                                                            <p>{item.reason || '—'}</p>
+                                                        </div>
+                                                        {item.injection && (
+                                                            <div className="xcra-detail-section xcra-detail-injection">
+                                                                <strong>🛡️ {t('logs.injection_detail')}:</strong>
+                                                                <p><code>{item.injection}</code></p>
+                                                            </div>
+                                                        )}
+                                                        <div className="xcra-detail-row-meta">
+                                                            <span><strong>{t('logs.provider')}:</strong> {item.ai_provider || '—'}</span>
+                                                            <span><strong>{t('logs.col_model')}:</strong> {item.ai_model || '—'}</span>
+                                                            {usage && (
+                                                                <span>
+                                                                    <strong>{t('logs.token_usage')}:</strong>{' '}
+                                                                    {usage.prompt_tokens || 0} + {usage.completion_tokens || 0} = {usage.total_tokens || 0}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </Fragment>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
             )}
 
-            {pages > 1 && (
+            {!loading && error === null && pages > 1 && (
                 <div className="xcra-pagination">
                     <Button disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
                         ‹ {t('queue.prev_page')}
@@ -301,11 +288,12 @@ export default function LogsTab({ showNotice }) {
                             value={jumpPage}
                             onChange={(e) => setJumpPage(e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && handleJumpPage()}
+                            aria-label={t('queue.goto_page')}
                             placeholder={t('queue.goto_page')}
                             className="xcra-page-input"
                         />
                         <Button variant="secondary" onClick={handleJumpPage} className="xcra-goto-btn">
-                            GO
+                            {t('list.go')}
                         </Button>
                     </span>
                 </div>
